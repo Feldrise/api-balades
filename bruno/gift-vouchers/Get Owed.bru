@@ -1,0 +1,19 @@
+meta {
+  name: Get Owed
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/owed
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  Any guide: what the collectors owe him for the bought vouchers used on his rambles (`due`, by collector, possibly negative), the payouts made to him, not cancelled (`payouts`), and apart what offered vouchers paid him (`offered`), never owed. 403 for a user who is no guide.
+}

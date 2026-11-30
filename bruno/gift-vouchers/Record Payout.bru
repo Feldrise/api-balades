@@ -1,0 +1,28 @@
+meta {
+  name: Record Payout
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{base_url}}/gift-vouchers/payouts
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  {
+    "guide_id": 2,
+    "paid_on": "2026-12-05",
+    "use_ids": [1, 2],
+    "adjustment_ids": []
+  }
+}
+
+docs {
+  A collector, current or former: records the transfer made outside the platform to the guide, settling the lines given (`use_ids` for the lines of kind use, `adjustment_ids` for those of kind adjustment), every line owed to the guide when both are omitted. An admin allowed to manage payments also gives `collector_guide_id`. 409 `payout_line_unavailable` when a line is not owed to the guide or is settled already, `payout_not_positive` when the lines do not amount to more than 0.
+}

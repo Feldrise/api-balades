@@ -505,6 +505,44 @@ const docTemplate = `{
                 }
             }
         },
+        "/gift-vouchers/debts": {
+            "get": {
+                "description": "What the user, a collector current or former, owes each guide (every collector for an admin allowed to manage payments): the net uses of bought vouchers on the rambles of guides other than their collector, not settled by a payout, and the recredits of uses already settled, negative. Apart, never owed, the uses of offered vouchers on the rambles of other guides",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get what the collectors owe the guides",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherDebts"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/gift-vouchers/lookup": {
             "post": {
                 "description": "The initial amount, balance, expiry and status (active, expired, exhausted, cancelled) of the gift voucher of the code, whatever its case, spaces and dashes (public)",
@@ -614,6 +652,212 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "reason: no_collector",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/owed": {
+            "get": {
+                "description": "What the collectors owe the guide of the user for the bought vouchers used on his rambles, not settled yet (negative when recredits of uses settled outweigh), the payouts made to him, not cancelled, and apart what offered vouchers paid him, never owed",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get what the guide is owed for the gift vouchers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherOwed"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/payouts": {
+            "get": {
+                "description": "The payouts of the user, a collector current or former (of every collector for an admin allowed to manage payments), cancelled ones included, latest first, with the lines they settle",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "List the payouts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/GiftVoucherPayout"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Records the transfer, made outside the platform, from the collector to a guide, which settles the lines chosen of what the collector owes him, every one when none is: the uses due, with their recredits, and the adjustments, deducted. The lines must amount to more than 0 (a collector current or former, for his own debts, or an admin allowed to manage payments, for the collector given)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Record a payout",
+                "parameters": [
+                    {
+                        "description": "Payout",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPayoutPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPayout"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: payout_line_unavailable, payout_not_positive",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/payouts/{id}/cancel": {
+            "post": {
+                "description": "Cancels a payout recorded by mistake: the lines it settled are due again (its collector, or an admin allowed to manage payments)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Cancel a payout",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Payout ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPayout"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: payout_cancelled",
                         "schema": {
                             "$ref": "#/definitions/ErrResponse"
                         }
@@ -3398,6 +3642,93 @@ const docTemplate = `{
                 }
             }
         },
+        "GiftVoucherDebtLine": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents owed to the guide: the net amount of a use, negative for an adjustment.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code of the voucher, in groups separated by dashes.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "description": "CreatedAt is when the voucher was used, or the use recredited.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is the ID of the use, or of the recredit of an adjustment, to settle by a payout.",
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "Kind is use, or adjustment: a recredit of a use already settled by a payout, of a negative amount.",
+                    "type": "string"
+                },
+                "ramble_date": {
+                    "type": "string"
+                },
+                "ramble_id": {
+                    "type": "integer"
+                },
+                "ramble_title": {
+                    "type": "string"
+                },
+                "reservation_id": {
+                    "type": "integer"
+                },
+                "use_id": {
+                    "description": "UseID is the use of the line.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherDebts": {
+            "type": "object",
+            "properties": {
+                "debts": {
+                    "description": "Debts are what each collector owes each guide for the uses of bought vouchers on his rambles, not settled yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                },
+                "offered": {
+                    "description": "Offered are the uses of offered vouchers on the rambles of other guides: never owed, apart from the debts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                }
+            }
+        },
+        "GiftVoucherGuideBalance": {
+            "type": "object",
+            "properties": {
+                "collector_guide_id": {
+                    "type": "integer"
+                },
+                "collector_name": {
+                    "type": "string"
+                },
+                "guide_id": {
+                    "type": "integer"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherDebtLine"
+                    }
+                },
+                "total": {
+                    "description": "Total in cents of the lines, negative when recredits of uses settled outweigh the uses due.",
+                    "type": "integer"
+                }
+            }
+        },
         "GiftVoucherLookupPayload": {
             "type": "object",
             "properties": {
@@ -3428,6 +3759,103 @@ const docTemplate = `{
                 "recipient_email": {
                     "description": "RecipientEmail is who the voucher is emailed to.",
                     "type": "string"
+                }
+            }
+        },
+        "GiftVoucherOwed": {
+            "type": "object",
+            "properties": {
+                "due": {
+                    "description": "Due is what each collector owes the guide, not settled yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                },
+                "offered": {
+                    "description": "Offered are the uses of offered vouchers on the rambles of the guide, never owed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                },
+                "payouts": {
+                    "description": "Payouts are the payouts made to the guide, not cancelled, latest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherPayout"
+                    }
+                }
+            }
+        },
+        "GiftVoucherPayout": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents of the lines settled.",
+                    "type": "integer"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
+                "collector_guide_id": {
+                    "type": "integer"
+                },
+                "collector_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "guide_id": {
+                    "type": "integer"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lines": {
+                    "description": "Lines are the lines the payout settles, with their amount when it was recorded.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherDebtLine"
+                    }
+                },
+                "paid_on": {
+                    "description": "PaidOn is the day of the transfer, as YYYY-MM-DD.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherPayoutPayload": {
+            "type": "object",
+            "properties": {
+                "adjustment_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "collector_guide_id": {
+                    "description": "CollectorGuideID is the collector who pays out: the user himself when omitted, required for an admin.",
+                    "type": "integer"
+                },
+                "guide_id": {
+                    "description": "GuideID is the guide paid.",
+                    "type": "integer"
+                },
+                "paid_on": {
+                    "description": "PaidOn is the day of the transfer, as YYYY-MM-DD.",
+                    "type": "string"
+                },
+                "use_ids": {
+                    "description": "UseIDs and AdjustmentIDs are the IDs of the lines settled, of kind use and adjustment. When both are omitted, every line owed to the guide is settled.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
                 }
             }
         },

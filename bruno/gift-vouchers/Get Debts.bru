@@ -1,0 +1,19 @@
+meta {
+  name: Get Debts
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/debts
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  A collector, current or former (every collector for an admin allowed to manage payments): what he owes each guide, by guide, with its lines. A line of kind `use` is the net use of a bought voucher on a ramble of the guide, not settled; a line of kind `adjustment` is a recredit of a use already settled, negative. The total may be negative. Apart, in `offered`, never owed: the uses of offered vouchers on the rambles of other guides.
+}

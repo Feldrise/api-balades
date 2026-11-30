@@ -1,0 +1,19 @@
+meta {
+  name: List Payouts
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/payouts
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  A collector, current or former (every collector for an admin allowed to manage payments): his payouts, cancelled ones included, latest first, with the lines they settle.
+}

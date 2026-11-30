@@ -2372,6 +2372,160 @@ const docTemplate = `{
                 }
             }
         },
+        "/reservations/{id}/gift-vouchers": {
+            "post": {
+                "description": "For the booker of a confirmed reservation of a ramble with online payment: takes from the gift voucher of the code (whatever its case, spaces and dashes), whoever bought it, the least of its balance and the amount due. The use is final. The open payments by card are cancelled; payment holds the payment by card of the rest, null when the vouchers paid it all.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reservations"
+                ],
+                "summary": "Pay a reservation with a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Code",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherUsePayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ReservationPaidByGiftVoucher"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "reason: gift_voucher_unknown",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: gift_voucher_expired, gift_voucher_exhausted, gift_voucher_cancelled, online_payment_disabled, reservation_not_confirmed, reservation_waiting_list, reservation_cancelled, ramble_cancelled, missing_prices, nothing_to_pay or payment_being_collected",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many unknown codes tried lately from the address or for the reservation)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/reservations/{id}/gift-vouchers/preview": {
+            "post": {
+                "description": "What the gift voucher of the code would pay of the reservation, and what would be left on it and to pay by card, without taking anything from it. Refused as the use is.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reservations"
+                ],
+                "summary": "Preview the payment of a reservation with a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Code",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherUsePayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherUse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "reason: gift_voucher_unknown",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: as for the use",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/reservations/{id}/participants": {
             "post": {
                 "description": "Add participants, until the ramble starts, to a pending or confirmed reservation if they all fit in the places left, or to a reservation in waiting list. Participants added to a confirmed reservation are confirmed, and payment holds the complementary payment of their prices when online payment is enabled. When the payment cannot be prepared, the participants stay added and payment_unavailable is true: the complement is paid later through the confirmation. The booker receives a summary email.",
@@ -2807,6 +2961,36 @@ const docTemplate = `{
                 },
                 "message": {
                     "description": "Message is the personal message of the buyer, printed on the voucher.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherUse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents taken from the voucher: the least of its balance and the amount due.",
+                    "type": "integer"
+                },
+                "amount_due": {
+                    "description": "AmountDue is the amount in cents the reservation still owes after the use, to pay by card.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code in groups separated by dashes.",
+                    "type": "string"
+                },
+                "voucher_balance": {
+                    "description": "VoucherBalance is the balance in cents left on the voucher after the use.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherUsePayload": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code as typed: its case, spaces and dashes do not matter.",
                     "type": "string"
                 }
             }
@@ -3425,7 +3609,19 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "amount_paid": {
-                    "description": "AmountPaid is the amount in cents paid and kept: the payments succeeded minus their refunds.",
+                    "description": "AmountPaid is the amount in cents paid and kept, by card and gift voucher:\nthe payments succeeded minus their refunds, and the uses of gift vouchers\nminus what was recredited.",
+                    "type": "integer"
+                },
+                "amount_paid_by_card": {
+                    "description": "AmountPaidByCard is the part of AmountPaid paid by card.",
+                    "type": "integer"
+                },
+                "amount_paid_by_gift_voucher": {
+                    "description": "AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.",
+                    "type": "integer"
+                },
+                "amount_paid_by_offered_voucher": {
+                    "description": "AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.",
                     "type": "integer"
                 },
                 "cancellation_date": {
@@ -3454,12 +3650,19 @@ const docTemplate = `{
                     "description": "EstimatedAmount is the amount in cents computed from the participants' known prices.",
                     "type": "integer"
                 },
+                "gift_voucher_uses": {
+                    "description": "GiftVoucherUses are the amounts taken from gift vouchers to pay it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationGiftVoucherUse"
+                    }
+                },
                 "has_missing_prices": {
                     "description": "HasMissingPrices tells that a participant's price is unknown, so that\nEstimatedAmount is incomplete.",
                     "type": "boolean"
                 },
                 "has_successful_payment": {
-                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded): after a removal or a cancellation, the booker\nis invited to contact the guide for a refund.",
+                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded, or a gift voucher used and not entirely\nrecredited): after a removal or a cancellation, the booker is invited to\ncontact the guide for a refund.",
                     "type": "boolean"
                 },
                 "id": {
@@ -3511,6 +3714,144 @@ const docTemplate = `{
                     }
                 },
                 "ramble_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "ReservationGiftVoucherUse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents taken from the voucher.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code of the voucher, hidden but its last 4 characters, e.g. ****-****-****-PQRS.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "Kind of the voucher: purchased or offered.",
+                    "type": "string"
+                },
+                "net_amount": {
+                    "description": "NetAmount is Amount minus RecreditedAmount, in cents.",
+                    "type": "integer"
+                },
+                "recredited_amount": {
+                    "description": "RecreditedAmount is the part of Amount given back to the voucher, in cents.",
+                    "type": "integer"
+                }
+            }
+        },
+        "ReservationPaidByGiftVoucher": {
+            "type": "object",
+            "properties": {
+                "amount_due": {
+                    "description": "AmountDue is the amount in cents left to pay: EstimatedAmount minus AmountPaid, never below zero.",
+                    "type": "integer"
+                },
+                "amount_paid": {
+                    "description": "AmountPaid is the amount in cents paid and kept, by card and gift voucher:\nthe payments succeeded minus their refunds, and the uses of gift vouchers\nminus what was recredited.",
+                    "type": "integer"
+                },
+                "amount_paid_by_card": {
+                    "description": "AmountPaidByCard is the part of AmountPaid paid by card.",
+                    "type": "integer"
+                },
+                "amount_paid_by_gift_voucher": {
+                    "description": "AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.",
+                    "type": "integer"
+                },
+                "amount_paid_by_offered_voucher": {
+                    "description": "AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.",
+                    "type": "integer"
+                },
+                "cancellation_date": {
+                    "type": "string"
+                },
+                "cancellation_reason": {
+                    "type": "string"
+                },
+                "confirmation_date": {
+                    "type": "string"
+                },
+                "confirmation_deadline": {
+                    "type": "string"
+                },
+                "contact_email": {
+                    "type": "string"
+                },
+                "contact_phone": {
+                    "description": "ContactPhone is the phone of the booker, from their account, null when they gave none.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "estimated_amount": {
+                    "description": "EstimatedAmount is the amount in cents computed from the participants' known prices.",
+                    "type": "integer"
+                },
+                "gift_voucher_use": {
+                    "$ref": "#/definitions/GiftVoucherUse"
+                },
+                "gift_voucher_uses": {
+                    "description": "GiftVoucherUses are the amounts taken from gift vouchers to pay it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationGiftVoucherUse"
+                    }
+                },
+                "has_missing_prices": {
+                    "description": "HasMissingPrices tells that a participant's price is unknown, so that\nEstimatedAmount is incomplete.",
+                    "type": "boolean"
+                },
+                "has_successful_payment": {
+                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded, or a gift voucher used and not entirely\nrecredited): after a removal or a cancellation, the booker is invited to\ncontact the guide for a refund.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "participants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Participant"
+                    }
+                },
+                "payment": {
+                    "$ref": "#/definitions/PaymentResponse"
+                },
+                "payment_unavailable": {
+                    "description": "PaymentUnavailable tells that the change is saved but the payment could not\nbe prepared: it is to be made later, by confirming the reservation again.",
+                    "type": "boolean"
+                },
+                "payments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationPayment"
+                    }
+                },
+                "ramble": {
+                    "$ref": "#/definitions/ReservationRamble"
+                },
+                "ramble_id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "pending, confirmed, waiting_list, cancelled",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
                     "type": "integer"
                 }
             }
@@ -3568,7 +3909,19 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "amount_paid": {
-                    "description": "AmountPaid is the amount in cents paid and kept: the payments succeeded minus their refunds.",
+                    "description": "AmountPaid is the amount in cents paid and kept, by card and gift voucher:\nthe payments succeeded minus their refunds, and the uses of gift vouchers\nminus what was recredited.",
+                    "type": "integer"
+                },
+                "amount_paid_by_card": {
+                    "description": "AmountPaidByCard is the part of AmountPaid paid by card.",
+                    "type": "integer"
+                },
+                "amount_paid_by_gift_voucher": {
+                    "description": "AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.",
+                    "type": "integer"
+                },
+                "amount_paid_by_offered_voucher": {
+                    "description": "AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.",
                     "type": "integer"
                 },
                 "cancellation_date": {
@@ -3597,12 +3950,19 @@ const docTemplate = `{
                     "description": "EstimatedAmount is the amount in cents computed from the participants' known prices.",
                     "type": "integer"
                 },
+                "gift_voucher_uses": {
+                    "description": "GiftVoucherUses are the amounts taken from gift vouchers to pay it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationGiftVoucherUse"
+                    }
+                },
                 "has_missing_prices": {
                     "description": "HasMissingPrices tells that a participant's price is unknown, so that\nEstimatedAmount is incomplete.",
                     "type": "boolean"
                 },
                 "has_successful_payment": {
-                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded): after a removal or a cancellation, the booker\nis invited to contact the guide for a refund.",
+                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded, or a gift voucher used and not entirely\nrecredited): after a removal or a cancellation, the booker is invited to\ncontact the guide for a refund.",
                     "type": "boolean"
                 },
                 "id": {

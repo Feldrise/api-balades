@@ -280,6 +280,248 @@ const docTemplate = `{
                 }
             }
         },
+        "/gift-vouchers/availability": {
+            "get": {
+                "description": "Gift vouchers can be bought once a collector with online payment is designated (public)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Tell whether gift vouchers can be bought",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherAvailability"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/collector": {
+            "get": {
+                "description": "The guide who collects the sales of gift vouchers, null when none is designated (manage:payments)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get the gift voucher collector",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCollector"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Designates the guide, who must have online payment, to collect the sales of gift vouchers, or none with a null guide_id. The vouchers sold so far stay the former collector's (manage:payments)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Designate the gift voucher collector",
+                "parameters": [
+                    {
+                        "description": "Collector",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCollector"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCollector"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "the guide does not exist",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: collector_without_online_payment",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/lookup": {
+            "post": {
+                "description": "The initial amount, balance, expiry and status (active, expired, exhausted, cancelled) of the gift voucher of the code, whatever its case, spaces and dashes (public)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Look up a gift voucher",
+                "parameters": [
+                    {
+                        "description": "Code",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherLookupPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherBalance"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "reason: gift_voucher_unknown",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many unknown codes tried from the address lately)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/purchases": {
+            "post": {
+                "description": "Prepares the card payment of a gift voucher on the Stripe of the collector, without account. The voucher is issued, and emailed to the buyer with its code and a printable PDF, once the payment succeeds (public)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Buy a gift voucher",
+                "parameters": [
+                    {
+                        "description": "Purchase",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPurchasePayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/PaymentResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "reason: invalid_gift_voucher_amount (not a whole number of euros from 10 € to 300 €)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: gift_vouchers_unavailable (no collector with online payment)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/guides": {
             "get": {
                 "description": "Get all guides with optional active filter",
@@ -2492,6 +2734,79 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "user-level status message",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherAvailability": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available tells whether gift vouchers can be bought: a collector with online payment is designated.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "GiftVoucherBalance": {
+            "type": "object",
+            "properties": {
+                "balance": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code in groups separated by dashes.",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "initial_amount": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "Status is active, expired, exhausted (no balance left) or cancelled.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherCollector": {
+            "type": "object",
+            "properties": {
+                "guide_id": {
+                    "description": "GuideID is the guide who collects the sales of gift vouchers, null when none is designated.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherLookupPayload": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code as typed: its case, spaces and dashes do not matter.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherPurchasePayload": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents: a whole number of euros from 10 € to 300 €.",
+                    "type": "integer"
+                },
+                "beneficiary_name": {
+                    "type": "string"
+                },
+                "buyer_email": {
+                    "type": "string"
+                },
+                "buyer_name": {
+                    "type": "string"
+                },
+                "message": {
+                    "description": "Message is the personal message of the buyer, printed on the voucher.",
                     "type": "string"
                 }
             }

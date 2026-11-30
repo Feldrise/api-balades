@@ -1,0 +1,29 @@
+meta {
+  name: Look Up Gift Voucher
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/gift-vouchers/lookup
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "code": "{{gift_voucher_code}}"
+  }
+}
+
+docs {
+  The initial amount, balance, expiry and status (active, expired, exhausted, cancelled) of the gift voucher of the code, whatever its case, spaces and dashes. Nothing about its buyer, message or uses. Public.
+
+  Refused: 404 `gift_voucher_unknown`; 429 `too_many_attempts` once 10 unknown codes were tried from the address within the last hour.
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

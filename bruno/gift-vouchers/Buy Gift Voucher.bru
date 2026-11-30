@@ -1,0 +1,35 @@
+meta {
+  name: Buy Gift Voucher
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/gift-vouchers/purchases
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "buyer_name": "Alice Martin",
+    "buyer_email": "alice@example.com",
+    "amount": 5000,
+    "beneficiary_name": "Bob",
+    "message": "Joyeux anniversaire !"
+  }
+}
+
+docs {
+  Prepares the card payment of a gift voucher on the Stripe of the collector, without account: answers the payment, its client_secret and the publishable_key to pay it with. The amount is in cents, a whole number of euros from 10 € to 300 €. Public.
+
+  The voucher is issued once the payment_intent.succeeded webhook of the collector is received, once whatever how often Stripe delivers it, and emailed to the buyer with its code and a printable PDF.
+
+  Refused: 400 `invalid_gift_voucher_amount`; 409 `gift_vouchers_unavailable` when no collector with online payment is designated.
+}
+
+tests {
+  test("Status code is 201", function() {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

@@ -94,3 +94,40 @@ func (r *paymentRepository) RecordGiftVoucherUse(use *GiftVoucherUse) error {
 	}
 	return r.db.Omit("GiftVoucher", "Guide").Create(use).Error
 }
+
+// ErrRecreditExceedsNetAmount tells that the net amount of the use no longer
+// covers the recredit: nothing was recorded.
+var ErrRecreditExceedsNetAmount = errors.New("the recredit is greater than the net amount of the use")
+
+// LockGiftVoucherByID locks the gift voucher for the transaction of
+// ForReservation, and returns it as it is once locked, nil when none. The
+// reservation is locked first: always in this order.
+func (r *paymentRepository) LockGiftVoucherByID(id uint) (*GiftVoucher, error) {
+	var voucher GiftVoucher
+	err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).First(&voucher, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &voucher, nil
+}
+
+// RecreditGiftVoucherUse gives back amount cents of the use to its voucher, in
+// statements that never recredit more than the net amount of the use. The
+// expiry of the voucher is unchanged.
+func (r *paymentRepository) RecreditGiftVoucherUse(use *GiftVoucherUse, amount int64) error {
+	recredited := r.db.Model(&GiftVoucherUse{}).
+		Where("id = ? AND amount - recredited_amount >= ?", use.ID, amount).
+		Update("recredited_amount", gorm.Expr("recredited_amount + ?", amount))
+	if recredited.Error != nil {
+		return recredited.Error
+	}
+	if recredited.RowsAffected == 0 {
+		return ErrRecreditExceedsNetAmount
+	}
+	return r.db.Model(&GiftVoucher{}).
+		Where("id = ?", use.GiftVoucherID).
+		Update("balance", gorm.Expr("balance + ?", amount)).Error
+}

@@ -33,6 +33,7 @@ func (config *Config) Routes() *chi.Mux {
 	router.Delete("/{id}/participants/{participantId}", config.RemoveParticipant)
 	router.Post("/{id}/gift-vouchers", config.UseGiftVoucher)
 	router.Post("/{id}/gift-vouchers/preview", config.PreviewGiftVoucher)
+	router.Post("/{id}/gift-voucher-uses/{useId}/recredit", config.RecreditGiftVoucherUse)
 
 	return router
 }

@@ -145,6 +145,81 @@ func (config *Config) renderGiftVoucherRefusal(w http.ResponseWriter, r *http.Re
 	render.Render(w, r, errors.ErrServerError(err))
 }
 
+// RecreditGiftVoucherUse gives back a use of a gift voucher to the voucher
+// @Summary Recredit a use of a gift voucher
+// @Description For the guide of the ramble, or an admin allowed to manage payments: gives back to the gift voucher all or part of the net amount of its use on the reservation. The voucher must be neither expired nor cancelled, and its expiry is unchanged. The reservation owes as much again. Nothing is ever recredited automatically.
+// @Tags reservations
+// @Accept json
+// @Produce json
+// @Param id path int true "Reservation ID"
+// @Param useId path int true "Use ID"
+// @Param payload body model.GiftVoucherRecreditPayload true "Amount"
+// @Success 200 {object} model.Reservation
+// @Failure 400 {object} errors.ErrResponse
+// @Failure 401 {object} errors.ErrResponse
+// @Failure 403 {object} errors.ErrResponse
+// @Failure 404 {object} errors.ErrResponse "the reservation has no such use"
+// @Failure 409 {object} errors.ErrResponse "reason: recredit_exceeds_net_amount, gift_voucher_expired or gift_voucher_cancelled"
+// @Failure 500 {object} errors.ErrResponse
+// @Router /reservations/{id}/gift-voucher-uses/{useId}/recredit [post]
+func (config *Config) RecreditGiftVoucherUse(w http.ResponseWriter, r *http.Request) {
+	user, reservation, ok := config.requestReservation(w, r)
+	if !ok {
+		return
+	}
+	allowed := user.HasPermission("manage:payments")
+	if !allowed {
+		owns, err := config.GuideRepository.UserOwnsRamble(user.ID, reservation.RambleID)
+		if err != nil {
+			render.Render(w, r, errors.ErrServerError(err))
+			return
+		}
+		allowed = owns
+	}
+	if !allowed {
+		render.Render(w, r, errors.ErrForbidden("only the guide of the ramble recredits a gift voucher"))
+		return
+	}
+	useID, ok := parseID(w, r, "useId")
+	if !ok {
+		return
+	}
+	var payload model.GiftVoucherRecreditPayload
+	if err := render.Bind(r, &payload); err != nil {
+		render.Render(w, r, errors.ErrInvalidRequest(err))
+		return
+	}
+
+	err := config.PaymentService.RecreditGiftVoucherUse(reservation.ID, useID, payload.Amount)
+	switch {
+	case stderrors.Is(err, payments.ErrGiftVoucherUseNotFound):
+		render.Render(w, r, errors.ErrNotFound())
+		return
+	case stderrors.Is(err, payments.ErrRecreditExceedsNetAmount):
+		render.Render(w, r, errors.ErrBusiness(http.StatusConflict, "recredit_exceeds_net_amount", err.Error()))
+		return
+	case stderrors.Is(err, payments.ErrGiftVoucherExpired):
+		render.Render(w, r, errors.ErrBusiness(http.StatusConflict, "gift_voucher_expired", err.Error()))
+		return
+	case stderrors.Is(err, payments.ErrGiftVoucherCancelled):
+		render.Render(w, r, errors.ErrBusiness(http.StatusConflict, "gift_voucher_cancelled", err.Error()))
+		return
+	case err != nil:
+		render.Render(w, r, errors.ErrServerError(err))
+		return
+	}
+
+	updated, err := config.ReservationRepository.FindByID(reservation.ID)
+	if err != nil {
+		render.Render(w, r, errors.ErrServerError(err))
+		return
+	}
+	// The open payments, of an amount no longer due, are cancelled; the
+	// booker pays the new amount due from the reservation.
+	config.cancelObsoletePayments(updated)
+	render.JSON(w, r, updated.ToModel())
+}
+
 func useModel(use *payments.GiftVoucherUse) model.GiftVoucherUse {
 	return model.GiftVoucherUse{
 		Code:           giftvouchers.DisplayCode(use.Code),

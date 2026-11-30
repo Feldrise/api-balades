@@ -51,6 +51,12 @@ type PaymentService interface {
 	// PreviewGiftVoucher does, or with ErrPaymentBeingCollected. See
 	// paymentService.UseGiftVoucher.
 	UseGiftVoucher(reservationID uint, code string) (*GiftVoucherUse, error)
+	// RecreditGiftVoucherUse gives back amount cents of the use of a gift
+	// voucher on the reservation to the voucher, and fails with
+	// ErrGiftVoucherUseNotFound, ErrRecreditExceedsNetAmount,
+	// ErrGiftVoucherExpired or ErrGiftVoucherCancelled when it cannot. See
+	// paymentService.RecreditGiftVoucherUse.
+	RecreditGiftVoucherUse(reservationID uint, useID uint, amount int64) error
 	ProcessPaymentSuccess(paymentIntentID string) error
 	ProcessPaymentFailure(paymentIntentID string, failureReason ...string) error
 	RefundPayment(paymentID uint, amount *int64, reason *string) error
@@ -88,7 +94,17 @@ type GiftVoucherIssuer interface {
 	// bought by the payment, and does nothing when the payment is not the
 	// purchase of a voucher. It fails when it must be called again.
 	IssueForPayment(paymentID uint) error
+	// CancelForPayment cancels, once however often it is called, the voucher
+	// bought by the payment, with the reason, and does nothing when the
+	// payment bought none.
+	CancelForPayment(paymentID uint, reason string) error
 }
+
+// Reasons of the automatic cancellation of a gift voucher.
+const (
+	cancelledForRefund  = "Annulé automatiquement : le paiement du bon a été remboursé sur Stripe"
+	cancelledForDispute = "Annulé automatiquement : le paiement du bon est contesté sur Stripe"
+)
 
 type PayerInfo struct {
 	Email string
@@ -524,7 +540,25 @@ func (s *paymentService) recordRefund(paymentIntentID string, refunded int64) er
 	if payment == nil {
 		return errPaymentNotFound
 	}
-	return nil
+	// A voucher refunded, even in part, is no longer paid.
+	return s.giftVouchers.CancelForPayment(payment.ID, cancelledForRefund)
+}
+
+// recordDispute cancels the gift voucher bought by the payment of the payment
+// intent disputed. A dispute on a payment of a reservation changes nothing:
+// the guide settles it on Stripe.
+func (s *paymentService) recordDispute(paymentIntentID string) error {
+	if paymentIntentID == "" {
+		return errPaymentNotFound
+	}
+	payment, err := s.paymentRepo.FindByStripePaymentIntentID(paymentIntentID)
+	if err != nil {
+		return fmt.Errorf("failed to find payment: %w", err)
+	}
+	if payment == nil {
+		return errPaymentNotFound
+	}
+	return s.giftVouchers.CancelForPayment(payment.ID, cancelledForDispute)
 }
 
 // ignoreForeignPayment ignores the failure to find the payment of the event when
@@ -786,6 +820,15 @@ func (s *paymentService) VerifyWebhookAndProcess(payload []byte, signature strin
 			return err
 		}
 		log.Printf("Recorded %d cents refunded on %s", eventData.AmountRefunded, eventData.PaymentIntentID)
+
+	case "charge.dispute.created":
+		// A dispute carries no metadata: a payment unknown is ignored.
+		err = ignoreForeignPayment(eventData, s.recordDispute(eventData.PaymentIntentID))
+		if err != nil {
+			log.Printf("Failed to record the dispute of %s: %v", eventData.PaymentIntentID, err)
+			return err
+		}
+		log.Printf("Recorded the dispute of %s", eventData.PaymentIntentID)
 
 	default:
 		log.Printf("Unhandled webhook event type: %s", eventData.EventType)

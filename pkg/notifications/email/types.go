@@ -87,6 +87,9 @@ type GiftVoucherUseInfo struct {
 // GiftVoucherData is the email of a gift voucher, with its code. Its free
 // texts are written by the buyer: the template escapes them.
 type GiftVoucherData struct {
+	// Offered tells that the voucher is offered by the collector, emailed to
+	// its recipient rather than to a buyer.
+	Offered         bool
 	BuyerName       string
 	BeneficiaryName string
 	Message         string

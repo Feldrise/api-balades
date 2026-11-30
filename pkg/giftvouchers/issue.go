@@ -2,6 +2,7 @@ package giftvouchers
 
 import (
 	"fmt"
+	"log"
 	"time"
 
 	"feldrise.com/balade/database/dbmodel"
@@ -25,7 +26,9 @@ func expiryOf(issuedAt time.Time) time.Time {
 // sent, so that it is called again.
 func (s *Service) IssueForPayment(paymentID uint) error {
 	voucher, err := s.vouchers.IssueForPayment(paymentID, func(payment *dbmodel.Payment, purchase *dbmodel.GiftVoucherPurchase) (*dbmodel.GiftVoucher, error) {
-		if !payment.IsCollected() {
+		// A payment refunded, even in part, before its success was received
+		// buys no voucher.
+		if !payment.IsCollected() || payment.RefundedAmount() > 0 {
 			return nil, nil
 		}
 		code, err := newCode()
@@ -72,6 +75,7 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 		to = valueOf(voucher.RecipientEmail)
 	}
 	data := email.GiftVoucherData{
+		Offered:         voucher.Kind == dbmodel.GiftVoucherKindOffered,
 		BuyerName:       valueOf(voucher.BuyerName),
 		BeneficiaryName: printable.BeneficiaryName,
 		Message:         printable.Message,
@@ -94,4 +98,17 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 // balanceURL is the page of the application where a voucher is looked up.
 func balanceURL(applicationURL string) string {
 	return applicationURL + "/bon-cadeau/solde"
+}
+
+// CancelForPayment cancels the voucher bought by the payment, if any, with the
+// reason, unless it is cancelled already. Its uses stay due.
+func (s *Service) CancelForPayment(paymentID uint, reason string) error {
+	cancelled, err := s.vouchers.CancelForPayment(paymentID, s.clock.Now(), reason)
+	if err != nil {
+		return fmt.Errorf("failed to cancel the gift voucher of payment %d: %w", paymentID, err)
+	}
+	if cancelled {
+		log.Printf("Gift voucher of payment %d cancelled: %s", paymentID, reason)
+	}
+	return nil
 }

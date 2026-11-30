@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	"net/url"
 	"time"
 
 	"feldrise.com/balade/database"
@@ -14,6 +14,7 @@ import (
 	"feldrise.com/balade/pkg/authentication"
 	"feldrise.com/balade/pkg/notifications/email"
 	"feldrise.com/balade/pkg/security"
+	"gorm.io/gorm"
 )
 
 // CreateUser inserts a user with the given roles ("admin", "user", "guide").
@@ -349,6 +350,30 @@ func (h *Harness) SendStripeChargeRefunded(guideID uint, paymentIntentID string,
 	return h.sendStripeEvent(guideID, event)
 }
 
+// SendStripeDisputeCreated sends the paying guide's webhook the
+// charge.dispute.created event Stripe sends once the payer disputes the charge
+// of the payment intent. A dispute carries no metadata of the payment intent.
+func (h *Harness) SendStripeDisputeCreated(guideID uint, paymentIntentID string) *Response {
+	h.t.Helper()
+
+	event := map[string]any{
+		"id":     "evt_charge.dispute.created_" + paymentIntentID,
+		"object": "event",
+		"type":   "charge.dispute.created",
+		"data": map[string]any{
+			"object": map[string]any{
+				"id":             "dp_" + paymentIntentID,
+				"object":         "dispute",
+				"charge":         "ch_" + paymentIntentID,
+				"payment_intent": paymentIntentID,
+				"reason":         "fraudulent",
+				"status":         "needs_response",
+			},
+		},
+	}
+	return h.sendStripeEvent(guideID, event)
+}
+
 // sendStripeEvent sends the paying guide's webhook the event, signed as Stripe would.
 func (h *Harness) sendStripeEvent(guideID uint, event map[string]any) *Response {
 	h.t.Helper()
@@ -412,48 +437,52 @@ func (h *Harness) BuyGiftVoucher(collector *dbmodel.Guide, amount int64) string 
 	return data.Code
 }
 
-// CancelGiftVoucher cancels the gift voucher of the code, as its collector
-// does, its balance going to 0.
-// TODO(#15): cancel through the API once it lets the collector do so.
+// CancelGiftVoucher cancels the gift voucher of the code, as an admin allowed
+// to manage payments does through the API, its balance going to 0.
 func (h *Harness) CancelGiftVoucher(code string) {
 	h.t.Helper()
 
-	cancelledAt := h.Clock.Now()
-	reason := "Annulé pour le test"
-	result := h.DB.Model(&dbmodel.GiftVoucher{}).
-		Where("code = ?", strings.ToUpper(strings.ReplaceAll(code, "-", ""))).
-		Updates(map[string]any{"status": dbmodel.GiftVoucherStatusCancelled, "balance": 0, "cancelled_at": cancelledAt, "cancellation_reason": reason})
-	if result.Error != nil || result.RowsAffected != 1 {
-		h.t.Fatalf("cancelling gift voucher %s: %v (%d cancelled)", code, result.Error, result.RowsAffected)
+	admin := h.Token(h.CreateUserWithPermissions(fmt.Sprintf("canceller-%d@example.com", time.Now().UnixNano()), "manage:payments"))
+	response := h.Do(http.MethodGet, "/gift-vouchers?search="+url.QueryEscape(code), nil, admin)
+	var vouchers []struct {
+		ID uint `json:"id"`
+	}
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("finding gift voucher %s: expected 200, got %d: %s", code, response.Code, response.Body)
+	}
+	response.JSON(h.t, &vouchers)
+	if len(vouchers) != 1 {
+		h.t.Fatalf("finding gift voucher %s: expected a single voucher, got %d", code, len(vouchers))
+	}
+
+	response = h.Do(http.MethodPost, fmt.Sprintf("/gift-vouchers/%d/cancel", vouchers[0].ID), map[string]any{"reason": "Annulé pour le test"}, admin)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("cancelling gift voucher %s: expected 200, got %d: %s", code, response.Code, response.Body)
 	}
 }
 
-// OfferGiftVoucher issues a gift voucher of amount cents offered by the
-// collector, and returns its code.
-// TODO(#15): offer it through the API once it lets the collector do so.
+// OfferGiftVoucher offers a gift voucher of amount cents to
+// winner@example.com, as the collector does through the API, and returns its
+// code, as emailed to its recipient. The collector must be linked to an
+// account (see DesignateCollector).
 func (h *Harness) OfferGiftVoucher(collector *dbmodel.Guide, amount int64) string {
 	h.t.Helper()
 
-	var count int64
-	h.DB.Model(&dbmodel.GiftVoucher{}).Count(&count)
-	recipient := "winner@example.com"
-	reason := "Jeu concours"
-	issuedAt := h.Clock.Now()
-	voucher := &dbmodel.GiftVoucher{
-		Code:             fmt.Sprintf("OFFRDVCHR%07d", count+1),
-		Kind:             dbmodel.GiftVoucherKindOffered,
-		InitialAmount:    amount,
-		Balance:          amount,
-		IssuedAt:         issuedAt,
-		ExpiresAt:        issuedAt.AddDate(1, 0, 0),
-		Status:           dbmodel.GiftVoucherStatusActive,
-		CollectorGuideID: collector.ID,
-		RecipientEmail:   &recipient,
-		InternalReason:   &reason,
-		EmailSentAt:      &issuedAt,
+	if collector.UserID == nil {
+		h.t.Fatalf("offering a gift voucher: the collector has no account")
 	}
-	if err := h.DB.Omit("CollectorGuide").Create(voucher).Error; err != nil {
-		h.t.Fatalf("offering a gift voucher: %v", err)
+	token := h.Token(&dbmodel.User{Model: gorm.Model{ID: *collector.UserID}})
+	response := h.Do(http.MethodPost, "/gift-vouchers/offered", map[string]any{
+		"amount":          amount,
+		"recipient_email": "winner@example.com",
+		"internal_reason": "Jeu concours",
+	}, token)
+	if response.Code != http.StatusCreated {
+		h.t.Fatalf("offering a gift voucher: expected 201, got %d: %s", response.Code, response.Body)
 	}
-	return voucher.Code
+	var offered struct {
+		Code string `json:"code"`
+	}
+	response.JSON(h.t, &offered)
+	return offered.Code
 }

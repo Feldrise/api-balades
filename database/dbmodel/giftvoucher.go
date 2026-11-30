@@ -59,6 +59,9 @@ type GiftVoucher struct {
 
 	// EmailSentAt is when the email with the code was sent, nil until then.
 	EmailSentAt *time.Time
+
+	// Uses are the amounts taken from the voucher.
+	Uses []GiftVoucherUse `gorm:"foreignKey:GiftVoucherID"`
 }
 
 // GiftVoucherPurchase is what the buyer of a gift voucher chose, kept with the
@@ -104,6 +107,25 @@ type GiftVoucherRepository interface {
 	SendEmailOnce(voucherID uint, at time.Time, send func(voucher *GiftVoucher) error) error
 	// FindByCode returns the voucher of the normalized code, nil when none.
 	FindByCode(code string) (*GiftVoucher, error)
+
+	// Create records the voucher, offered.
+	Create(voucher *GiftVoucher) error
+	// CollectedBy tells whether the guide collected any voucher.
+	CollectedBy(guideID uint) (bool, error)
+	// FindByID returns the voucher with its Uses and their Guide, nil when none.
+	FindByID(id uint) (*GiftVoucher, error)
+	// List returns the vouchers of the filter, newest first, with their Uses
+	// and their Guide.
+	List(filter GiftVoucherFilter) ([]GiftVoucher, error)
+	// UseReservations returns the reservation and ramble of each use, by
+	// reservation ID, deleted ones included.
+	UseReservations(uses []GiftVoucherUse) (map[uint]UseReservation, error)
+	// Cancel cancels the voucher, its balance going to 0, unless it is
+	// cancelled already. It reports whether it cancelled it.
+	Cancel(id uint, at time.Time, reason string) (bool, error)
+	// CancelForPayment cancels, as Cancel does, the voucher bought by the
+	// payment, if any.
+	CancelForPayment(paymentID uint, at time.Time, reason string) (bool, error)
 }
 
 type giftVoucherRepository struct {

@@ -187,3 +187,71 @@ func (s *paymentService) checkUsable(voucher *dbmodel.GiftVoucher) error {
 	}
 	return nil
 }
+
+// Errors telling why a use of a gift voucher cannot be recredited. Nothing was
+// recredited.
+var (
+	ErrGiftVoucherUseNotFound   = errors.New("the reservation has no such use of a gift voucher")
+	ErrRecreditExceedsNetAmount = dbmodel.ErrRecreditExceedsNetAmount
+)
+
+// RecreditGiftVoucherUse gives back amount cents of the use of a gift voucher
+// on the reservation to the balance of the voucher, within the net amount of
+// the use, with the reservation then the voucher locked. The voucher must be
+// neither expired nor cancelled, and its expiry is unchanged. The reservation
+// owes as much again.
+func (s *paymentService) RecreditGiftVoucherUse(reservationID uint, useID uint, amount int64) error {
+	var refusal error
+	err := s.paymentRepo.ForReservation(reservationID, func(ctx context.Context, payments dbmodel.PaymentRepository, reservation *dbmodel.Reservation) error {
+		refusal = s.recreditGiftVoucherUse(payments, reservation, useID, amount)
+		if errors.Is(refusal, ErrGiftVoucherUseNotFound) || errors.Is(refusal, ErrRecreditExceedsNetAmount) ||
+			errors.Is(refusal, ErrGiftVoucherExpired) || errors.Is(refusal, ErrGiftVoucherCancelled) {
+			return nil
+		}
+		return refusal
+	})
+	if err != nil {
+		return err
+	}
+	return refusal
+}
+
+func (s *paymentService) recreditGiftVoucherUse(payments dbmodel.PaymentRepository, reservation *dbmodel.Reservation, useID uint, amount int64) error {
+	var use *dbmodel.GiftVoucherUse
+	for i := range reservation.GiftVoucherUses {
+		if reservation.GiftVoucherUses[i].ID == useID {
+			use = &reservation.GiftVoucherUses[i]
+		}
+	}
+	if use == nil {
+		return ErrGiftVoucherUseNotFound
+	}
+	if amount > use.NetAmount() {
+		return ErrRecreditExceedsNetAmount
+	}
+
+	voucher, err := payments.LockGiftVoucherByID(use.GiftVoucherID)
+	if err != nil {
+		return fmt.Errorf("failed to lock the gift voucher: %w", err)
+	}
+	if voucher == nil {
+		return ErrGiftVoucherUseNotFound
+	}
+	// An exhausted voucher is recredited: only an expired or cancelled one
+	// would keep a balance nobody can use.
+	switch voucher.StatusAt(s.clock.Now()) {
+	case dbmodel.GiftVoucherStatusCancelled:
+		return ErrGiftVoucherCancelled
+	case dbmodel.GiftVoucherStatusExpired:
+		return ErrGiftVoucherExpired
+	}
+
+	if err := payments.RecreditGiftVoucherUse(use, amount); err != nil {
+		if errors.Is(err, dbmodel.ErrRecreditExceedsNetAmount) {
+			return err
+		}
+		return fmt.Errorf("failed to recredit the use of the gift voucher: %w", err)
+	}
+	log.Printf("Use %d of gift voucher %d recredited of %d cents on reservation %d", use.ID, voucher.ID, amount, reservation.ID)
+	return nil
+}

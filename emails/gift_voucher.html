@@ -82,7 +82,7 @@
   <!-- HIDDEN PREHEADER TEXT -->
   <div
     style="display: none; font-size: 1px; color: #fefefe; line-height: 1px; font-family: 'Lato', Helvetica, Arial, sans-serif; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden;">
-    Votre bon cadeau de {{.Amount}} est prêt à offrir
+    {{if .Offered}}Un bon cadeau de {{.Amount}} vous est offert{{else}}Votre bon cadeau de {{.Amount}} est prêt à offrir{{end}}
   </div>
 
   <table border="0" cellpadding="0" cellspacing="0" width="100%">
@@ -153,9 +153,11 @@
           <tr>
             <td bgcolor="#ffffff" align="left"
               style="padding: 20px 30px 40px 30px; color: #666666; font-family: 'Lato', Helvetica, Arial, sans-serif; font-size: 18px; font-weight: 400; line-height: 25px;">
-              <p style="margin: 0;">Bonjour {{html .BuyerName}}, merci pour votre achat ! Voici votre bon cadeau
+              {{if .Offered}}<p style="margin: 0;">Bonjour{{if .BeneficiaryName}} {{html .BeneficiaryName}}{{end}}, Balade
+                EcoLogique vous offre un bon cadeau de <strong>{{.Amount}}</strong>, valable sur toutes les balades
+                avec paiement en ligne jusqu'au {{.ExpiresAt}}.</p>{{else}}<p style="margin: 0;">Bonjour {{html .BuyerName}}, merci pour votre achat ! Voici votre bon cadeau
                 de <strong>{{.Amount}}</strong>{{if .BeneficiaryName}} pour {{html .BeneficiaryName}}{{end}}, valable
-                sur toutes les balades avec paiement en ligne jusqu'au {{.ExpiresAt}}.</p>
+                sur toutes les balades avec paiement en ligne jusqu'au {{.ExpiresAt}}.</p>{{end}}
               {{if .Message}}<p style="margin: 20px 0 0 0; font-style: italic;">« {{html .Message}} »</p>{{end}}
               <p style="margin: 20px 0 0 0;">Le bon à imprimer est joint à cet email. Pour l'utiliser, il suffit de
                 réserver une balade avec paiement en ligne puis, une fois la réservation confirmée, de saisir le code

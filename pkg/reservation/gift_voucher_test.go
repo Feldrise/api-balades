@@ -16,6 +16,7 @@ import (
 )
 
 type giftVoucherUseView struct {
+	ID               uint   `json:"id"`
 	Code             string `json:"code"`
 	Kind             string `json:"kind"`
 	Amount           int64  `json:"amount"`

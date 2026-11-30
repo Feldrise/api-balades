@@ -215,6 +215,14 @@ type PaymentRepository interface {
 	// ErrGiftVoucherBalanceTooLow, recording nothing, rather than taking the
 	// balance below 0.
 	RecordGiftVoucherUse(use *GiftVoucherUse) error
+	// LockGiftVoucherByID locks, within ForReservation, the gift voucher, after
+	// the reservation, and returns it as it is once locked, nil when none.
+	LockGiftVoucherByID(id uint) (*GiftVoucher, error)
+	// RecreditGiftVoucherUse gives back, within ForReservation, amount cents of
+	// the use to the balance of its voucher. It fails with
+	// ErrRecreditExceedsNetAmount, recording nothing, rather than recrediting
+	// more than the net amount of the use.
+	RecreditGiftVoucherUse(use *GiftVoucherUse, amount int64) error
 }
 
 type paymentRepository struct {

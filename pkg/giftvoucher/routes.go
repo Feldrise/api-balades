@@ -29,5 +29,15 @@ func (config *Config) Routes() *chi.Mux {
 		r.Put("/collector", config.SetCollector)
 	})
 
+	// For the collectors, current or former, and the admins allowed to manage payments.
+	router.Group(func(r chi.Router) {
+		r.Use(authentication.RequireAuthentication())
+		r.Get("/access", config.GetAccess)
+		r.Get("/", config.List)
+		r.Post("/offered", config.Offer)
+		r.Get("/{id}", config.Get)
+		r.Post("/{id}/cancel", config.Cancel)
+	})
+
 	return router
 }

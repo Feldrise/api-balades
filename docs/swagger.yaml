@@ -2023,7 +2023,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: Create a new guide
+      description: Create a new guide (create:user)
       operationId: create-guide
       parameters:
       - description: Guide data
@@ -2047,6 +2047,10 @@ paths:
           description: unauthorized
           schema:
             type: string
+        "403":
+          description: forbidden
+          schema:
+            type: string
         "500":
           description: internal server error
           schema:
@@ -2054,7 +2058,7 @@ paths:
       summary: Create Guide
   /guides/{id}:
     delete:
-      description: Delete a guide by its ID
+      description: Delete a guide by its ID (delete:user)
       operationId: delete-guide
       parameters:
       - description: Guide ID
@@ -2067,6 +2071,10 @@ paths:
           description: No Content
         "401":
           description: unauthorized
+          schema:
+            type: string
+        "403":
+          description: forbidden
           schema:
             type: string
         "404":
@@ -2112,7 +2120,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Update an existing guide with the provided data
+      description: Update the profile of a guide (update:user, or the guide herself
+        with update:user:self)
       operationId: update-guide
       parameters:
       - description: Guide ID
@@ -2140,6 +2149,10 @@ paths:
             type: string
         "401":
           description: unauthorized
+          schema:
+            type: string
+        "403":
+          description: forbidden
           schema:
             type: string
         "404":

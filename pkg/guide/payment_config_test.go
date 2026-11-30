@@ -78,7 +78,7 @@ func TestTheGuideProfileUpdatesLeaveThePaymentConfigurationAlone(t *testing.T) {
 		path  string
 		token string
 	}{
-		{"a user through the guide route", fmt.Sprintf("/guides/%d", vera.ID), h.Login("bob@example.com")},
+		{"an admin through the guide route", fmt.Sprintf("/guides/%d", vera.ID), h.Token(h.CreateUser("admin@example.com", "admin"))},
 		{"the guide through her profile route", "/guides/me", h.Login("vera@example.com")},
 	} {
 		if response := h.Do(http.MethodPut, c.path, attack, c.token); response.Code != http.StatusOK {

@@ -17,6 +17,17 @@ func canConfigurePayments(user *dbmodel.User, guide *dbmodel.Guide) bool {
 	return user.HasPermission("configure:guide-payments:self") && guide.UserID != nil && *guide.UserID == user.ID
 }
 
+// canUpdateProfile tells whether user may update the profile of guide: staff
+// allowed to update users, or the guide herself when allowed to update
+// herself.
+func canUpdateProfile(user *dbmodel.User, guide *dbmodel.Guide) bool {
+	if user.HasPermission("update:user") {
+		return true
+	}
+
+	return user.HasPermission("update:user:self") && guide.UserID != nil && *guide.UserID == user.ID
+}
+
 // profileFields are the guide fields the profile updates may change. The
 // payment configuration goes through the payment-config routes and the user
 // account through link-user, both guarded by a permission.

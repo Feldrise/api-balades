@@ -1103,7 +1103,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Create a new guide",
+                "description": "Create a new guide (create:user)",
                 "consumes": [
                     "application/json"
                 ],
@@ -1138,6 +1138,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }
@@ -1346,7 +1352,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Update an existing guide with the provided data",
+                "description": "Update the profile of a guide (update:user, or the guide herself with update:user:self)",
                 "consumes": [
                     "application/json"
                 ],
@@ -1393,6 +1399,12 @@ const docTemplate = `{
                             "type": "string"
                         }
                     },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "404": {
                         "description": "not found",
                         "schema": {
@@ -1408,7 +1420,7 @@ const docTemplate = `{
                 }
             },
             "delete": {
-                "description": "Delete a guide by its ID",
+                "description": "Delete a guide by its ID (delete:user)",
                 "summary": "Delete a guide",
                 "operationId": "delete-guide",
                 "parameters": [
@@ -1426,6 +1438,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }

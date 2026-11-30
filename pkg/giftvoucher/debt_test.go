@@ -229,6 +229,36 @@ func TestACancelledPayoutMakesTheLinesItSettledDueAgain(t *testing.T) {
 	}
 }
 
+func TestACancelledPayoutKeepsInItsHistoryTheLinesItSettledForTheirAmountThen(t *testing.T) {
+	h := testharness.New(t)
+	vera := h.DesignateCollector("vera@example.com")
+	token := collectorToken(h, vera)
+	val := payingGuide(h, "val@example.com")
+	ofVal := rambleOf(h, val)
+	code := h.BuyGiftVoucher(vera, 20000)
+	first, firstUse := h.PayWithGiftVoucher(ofVal, code)
+	_, secondUse := h.PayWithGiftVoucher(ofVal, code)
+	settlingFirst := expectPaidOut(t, payOut(h, map[string]any{"guide_id": val.ID, "paid_on": "2026-12-05", "use_ids": []uint{firstUse}}, token))
+	h.RecreditGiftVoucherUse(first, firstUse, 1000)
+	settlingRest := expectPaidOut(t, payOut(h, map[string]any{"guide_id": val.ID, "paid_on": "2026-12-06"}, token))
+
+	cancelPayout(h, settlingRest.ID, token)
+	cancelPayout(h, settlingFirst.ID, token)
+
+	history := payouts(t, h, token)
+	if len(history) != 2 {
+		t.Fatalf("expected both payouts in the history, got %+v", history)
+	}
+	if rest := history[0]; rest.ID != settlingRest.ID || len(rest.Lines) != 2 ||
+		rest.Lines[0].Kind != "use" || rest.Lines[0].UseID != secondUse || rest.Lines[0].Amount != 2500 ||
+		rest.Lines[1].Kind != "adjustment" || rest.Lines[1].UseID != firstUse || rest.Lines[1].Amount != -1000 || rest.Lines[1].Code == "" {
+		t.Errorf("expected the cancelled payout of the second use of 25,00 € and the recredit of 10,00 € to keep both lines, got %+v", rest)
+	}
+	if first := history[1]; first.ID != settlingFirst.ID || len(first.Lines) != 1 || first.Lines[0].UseID != firstUse || first.Lines[0].Amount != 2500 {
+		t.Errorf("expected the cancelled payout of the first use to keep it for its 25,00 € then, got %+v", first)
+	}
+}
+
 func TestTheDebtOfAVoucherStaysWithTheCollectorWhoCollectedItAfterTheCollectorChanges(t *testing.T) {
 	h := testharness.New(t)
 	vera := h.DesignateCollector("vera@example.com")

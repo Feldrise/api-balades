@@ -3817,7 +3817,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "lines": {
-                    "description": "Lines are the lines the payout settles, with their amount when it was recorded.",
+                    "description": "Lines are the lines the payout settled, with their amount when it was recorded, kept once it is cancelled.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/GiftVoucherDebtLine"

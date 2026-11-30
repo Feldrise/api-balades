@@ -68,7 +68,7 @@ type GiftVoucherPayout struct {
 	// Amount in cents of the lines settled.
 	Amount      int64      `json:"amount"`
 	CancelledAt *time.Time `json:"cancelled_at"`
-	// Lines are the lines the payout settles, with their amount when it was recorded.
+	// Lines are the lines the payout settled, with their amount when it was recorded, kept once it is cancelled.
 	Lines []GiftVoucherDebtLine `json:"lines"`
 } // @name GiftVoucherPayout
 

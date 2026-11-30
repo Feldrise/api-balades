@@ -30,6 +30,25 @@ type GiftVoucherPayout struct {
 	CancelledAt *time.Time
 }
 
+// GiftVoucherPayoutLine is a line a payout settled, for its amount then: a
+// use, with its recredits settled with it, or a recredit of a use settled
+// before. It stays with its payout once the payout is cancelled, as its
+// history; the PayoutID of the use or recredit tells whether it is settled.
+type GiftVoucherPayoutLine struct {
+	ID uint `gorm:"primaryKey"`
+
+	GiftVoucherPayoutID uint `gorm:"not null;index"`
+	// GiftVoucherUseID is the use of the line, the use recredited for a recredit.
+	GiftVoucherUseID uint           `gorm:"not null"`
+	GiftVoucherUse   GiftVoucherUse `gorm:"foreignKey:GiftVoucherUseID"`
+	// GiftVoucherRecreditID is the recredit of the line, nil for a use.
+	GiftVoucherRecreditID *uint
+	GiftVoucherRecredit   *GiftVoucherRecredit `gorm:"foreignKey:GiftVoucherRecreditID"`
+	// Amount in cents settled: the use net of its recredits settled with it,
+	// or the recredit, negative.
+	Amount int64 `gorm:"not null"`
+}
+
 // OwedUseFilter selects the uses of gift vouchers on the rambles of a guide
 // other than the collector of the voucher.
 type OwedUseFilter struct {
@@ -94,7 +113,7 @@ func (r *giftVoucherRepository) OwedUses(filter OwedUseFilter) ([]GiftVoucherUse
 	return uses, err
 }
 
-func (r *giftVoucherRepository) CreatePayout(payout *GiftVoucherPayout, useIDs []uint, recreditIDs []uint, check func(uses []GiftVoucherUse, recredits []GiftVoucherRecredit) (int64, error)) error {
+func (r *giftVoucherRepository) CreatePayout(payout *GiftVoucherPayout, useIDs []uint, recreditIDs []uint, check func(uses []GiftVoucherUse, recredits []GiftVoucherRecredit) ([]GiftVoucherPayoutLine, error)) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -134,13 +153,24 @@ func (r *giftVoucherRepository) CreatePayout(payout *GiftVoucherPayout, useIDs [
 			return ErrPayoutLinesChanged
 		}
 
-		amount, err := check(uses, recredits)
+		lines, err := check(uses, recredits)
 		if err != nil {
 			return err
 		}
-		payout.Amount = amount
+		payout.Amount = 0
+		for _, line := range lines {
+			payout.Amount += line.Amount
+		}
 		if err := tx.Omit("CollectorGuide", "Guide").Create(payout).Error; err != nil {
 			return err
+		}
+		for i := range lines {
+			lines[i].GiftVoucherPayoutID = payout.ID
+		}
+		if len(lines) > 0 {
+			if err := tx.Omit("GiftVoucherUse", "GiftVoucherRecredit").Create(&lines).Error; err != nil {
+				return err
+			}
 		}
 
 		if len(useIDs) > 0 {
@@ -228,22 +258,15 @@ func (r *giftVoucherRepository) ListPayouts(filter PayoutFilter) ([]GiftVoucherP
 	return payouts, err
 }
 
-func (r *giftVoucherRepository) PayoutLines(payoutIDs []uint) ([]GiftVoucherUse, []GiftVoucherRecredit, error) {
+func (r *giftVoucherRepository) PayoutLines(payoutIDs []uint) ([]GiftVoucherPayoutLine, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	uses := []GiftVoucherUse{}
-	recredits := []GiftVoucherRecredit{}
+	lines := []GiftVoucherPayoutLine{}
 	if len(payoutIDs) == 0 {
-		return uses, recredits, nil
+		return lines, nil
 	}
-	db := r.db.WithContext(ctx)
-	if err := withOwedUse(db, "").Where("payout_id IN ?", payoutIDs).Order("id ASC").Find(&uses).Error; err != nil {
-		return nil, nil, err
-	}
-	err := withOwedUse(db.Preload("GiftVoucherUse"), "GiftVoucherUse.").Where("payout_id IN ?", payoutIDs).Order("id ASC").Find(&recredits).Error
-	if err != nil {
-		return nil, nil, err
-	}
-	return uses, recredits, nil
+	err := withOwedUse(r.db.WithContext(ctx).Preload("GiftVoucherUse").Preload("GiftVoucherRecredit"), "GiftVoucherUse.").
+		Where("gift_voucher_payout_id IN ?", payoutIDs).Order("id ASC").Find(&lines).Error
+	return lines, err
 }

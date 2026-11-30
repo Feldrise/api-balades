@@ -255,26 +255,29 @@ func (s *Service) PayOut(manager *Manager, payout Payout) (*model.GiftVoucherPay
 	}
 
 	record := &dbmodel.GiftVoucherPayout{CollectorGuideID: collectorID, GuideID: payout.GuideID, PaidOn: payout.PaidOn}
-	err = s.vouchers.CreatePayout(record, useIDs, adjustmentIDs, func(uses []dbmodel.GiftVoucherUse, recredits []dbmodel.GiftVoucherRecredit) (int64, error) {
+	err = s.vouchers.CreatePayout(record, useIDs, adjustmentIDs, func(uses []dbmodel.GiftVoucherUse, recredits []dbmodel.GiftVoucherRecredit) ([]dbmodel.GiftVoucherPayoutLine, error) {
 		var amount int64
+		var settled []dbmodel.GiftVoucherPayoutLine
 		for i := range uses {
 			use := &uses[i]
 			if use.PayoutID != nil || !owes(use, collectorID, payout.GuideID) {
-				return 0, ErrPayoutLineUnavailable
+				return nil, ErrPayoutLineUnavailable
 			}
 			amount += dueAmount(use)
+			settled = append(settled, dbmodel.GiftVoucherPayoutLine{GiftVoucherUseID: use.ID, Amount: dueAmount(use)})
 		}
 		for i := range recredits {
 			recredit := &recredits[i]
 			if recredit.PayoutID != nil || recredit.GiftVoucherUse.PayoutID == nil || !owes(&recredit.GiftVoucherUse, collectorID, payout.GuideID) {
-				return 0, ErrPayoutLineUnavailable
+				return nil, ErrPayoutLineUnavailable
 			}
 			amount -= recredit.Amount
+			settled = append(settled, dbmodel.GiftVoucherPayoutLine{GiftVoucherUseID: recredit.GiftVoucherUseID, GiftVoucherRecreditID: &recredit.ID, Amount: -recredit.Amount})
 		}
 		if amount <= 0 {
-			return 0, ErrPayoutNotPositive
+			return nil, ErrPayoutNotPositive
 		}
-		return amount, nil
+		return settled, nil
 	})
 	if errors.Is(err, dbmodel.ErrPayoutLinesChanged) {
 		return nil, ErrPayoutLineUnavailable
@@ -304,42 +307,30 @@ func (s *Service) Payout(manager *Manager, id uint) (*model.GiftVoucherPayout, e
 	return &payouts[0], nil
 }
 
-// payoutModels returns the payouts with the lines they settle, each for its
-// amount when it was settled.
+// payoutModels returns the payouts with the lines they settled, each for its
+// amount then, cancelled payouts included.
 func (s *Service) payoutModels(payouts []dbmodel.GiftVoucherPayout) ([]model.GiftVoucherPayout, error) {
 	ids := make([]uint, len(payouts))
 	for i := range payouts {
 		ids[i] = payouts[i].ID
 	}
-	uses, recredits, err := s.vouchers.PayoutLines(ids)
+	payoutLines, err := s.vouchers.PayoutLines(ids)
 	if err != nil {
 		return nil, fmt.Errorf("failed to find the lines of the payouts: %w", err)
 	}
 
 	settled := map[uint]*lines{}
-	linesOf := func(payoutID uint) *lines {
-		if settled[payoutID] == nil {
-			settled[payoutID] = &lines{}
+	for i := range payoutLines {
+		payoutLine := &payoutLines[i]
+		if settled[payoutLine.GiftVoucherPayoutID] == nil {
+			settled[payoutLine.GiftVoucherPayoutID] = &lines{}
 		}
-		return settled[payoutID]
-	}
-	for i := range uses {
-		use := &uses[i]
-		amount := use.Amount
-		for _, recredit := range use.Recredits {
-			if recredit.PayoutID != nil && *recredit.PayoutID == *use.PayoutID {
-				amount -= recredit.Amount
-			}
+		debtLine := model.GiftVoucherDebtLine{Kind: model.GiftVoucherDebtLineUse, ID: payoutLine.GiftVoucherUseID, CreatedAt: payoutLine.GiftVoucherUse.CreatedAt}
+		if recredit := payoutLine.GiftVoucherRecredit; recredit != nil {
+			debtLine = adjustment(recredit)
 		}
-		linesOf(*use.PayoutID).add(use, model.GiftVoucherDebtLine{Kind: model.GiftVoucherDebtLineUse, ID: use.ID, CreatedAt: use.CreatedAt, Amount: amount})
-	}
-	for i := range recredits {
-		recredit := &recredits[i]
-		use := &recredit.GiftVoucherUse
-		if use.PayoutID != nil && *use.PayoutID == *recredit.PayoutID {
-			continue // settled with its use
-		}
-		linesOf(*recredit.PayoutID).add(use, adjustment(recredit))
+		debtLine.Amount = payoutLine.Amount
+		settled[payoutLine.GiftVoucherPayoutID].add(&payoutLine.GiftVoucherUse, debtLine)
 	}
 
 	result := make([]model.GiftVoucherPayout, len(payouts))

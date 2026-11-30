@@ -131,9 +131,10 @@ type GiftVoucherRepository interface {
 	// GiftVoucher and its CollectorGuide, their Guide and their Recredits.
 	OwedUses(filter OwedUseFilter) ([]GiftVoucherUse, error)
 	// CreatePayout records the payout settling the uses, with their recredits
-	// not settled yet, and the recredits, all locked as check sees them. The
-	// amount of the payout is the one check returns, unless it fails.
-	CreatePayout(payout *GiftVoucherPayout, useIDs []uint, recreditIDs []uint, check func(uses []GiftVoucherUse, recredits []GiftVoucherRecredit) (int64, error)) error
+	// not settled yet, and the recredits, all locked as check sees them, with
+	// the lines check returns, unless it fails. The amount of the payout is
+	// the sum of its lines.
+	CreatePayout(payout *GiftVoucherPayout, useIDs []uint, recreditIDs []uint, check func(uses []GiftVoucherUse, recredits []GiftVoucherRecredit) ([]GiftVoucherPayoutLine, error)) error
 	// CancelPayout cancels the payout, its uses and recredits due again,
 	// unless it is cancelled already. It reports whether it cancelled it.
 	CancelPayout(id uint, at time.Time) (bool, error)
@@ -141,9 +142,10 @@ type GiftVoucherRepository interface {
 	FindPayout(id uint) (*GiftVoucherPayout, error)
 	// ListPayouts returns the payouts of the filter, latest first, with their guides.
 	ListPayouts(filter PayoutFilter) ([]GiftVoucherPayout, error)
-	// PayoutLines returns the uses and the recredits the payouts settle, as
-	// OwedUses does, the recredits with their GiftVoucherUse.
-	PayoutLines(payoutIDs []uint) ([]GiftVoucherUse, []GiftVoucherRecredit, error)
+	// PayoutLines returns the lines the payouts settled, cancelled or not,
+	// with their GiftVoucherUse as OwedUses returns it and their
+	// GiftVoucherRecredit.
+	PayoutLines(payoutIDs []uint) ([]GiftVoucherPayoutLine, error)
 }
 
 type giftVoucherRepository struct {

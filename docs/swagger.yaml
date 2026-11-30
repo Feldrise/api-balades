@@ -340,8 +340,8 @@ definitions:
       id:
         type: integer
       lines:
-        description: Lines are the lines the payout settles, with their amount when
-          it was recorded.
+        description: Lines are the lines the payout settled, with their amount when
+          it was recorded, kept once it is cancelled.
         items:
           $ref: '#/definitions/GiftVoucherDebtLine'
         type: array

@@ -71,6 +71,10 @@ type Config struct {
 	// GiftVoucherAttempts counts the unknown codes of gift vouchers tried by
 	// each client, to refuse a client trying too many.
 	GiftVoucherAttempts *ratelimit.AttemptLimiter
+
+	// GiftVoucherPurchases counts the purchases of gift vouchers started by
+	// each client, each a Stripe payment, to refuse a client starting too many.
+	GiftVoucherPurchases *ratelimit.AttemptLimiter
 }
 
 // A client trying giftVoucherAttemptsLimit unknown codes of gift vouchers
@@ -78,6 +82,15 @@ type Config struct {
 const (
 	giftVoucherAttemptsLimit  = 10
 	giftVoucherAttemptsWindow = time.Hour
+)
+
+// A client starting giftVoucherPurchasesLimit purchases of gift vouchers
+// within giftVoucherPurchasesWindow is refused until the oldest is older. A
+// buyer offering several vouchers, or trying a declined card again, stays far
+// below; a script stops at 240 Stripe payments a day per address.
+const (
+	giftVoucherPurchasesLimit  = 10
+	giftVoucherPurchasesWindow = time.Hour
 )
 
 // Services are the external dependencies of the API, replaced by fakes in tests.
@@ -189,6 +202,7 @@ func Build(constants Constants, databaseSession *gorm.DB, services Services) *Co
 	config.EmailService = services.EmailService
 	config.Clock = services.Clock
 	config.GiftVoucherAttempts = ratelimit.NewAttemptLimiter(services.Clock, giftVoucherAttemptsLimit, giftVoucherAttemptsWindow)
+	config.GiftVoucherPurchases = ratelimit.NewAttemptLimiter(services.Clock, giftVoucherPurchasesLimit, giftVoucherPurchasesWindow)
 
 	// Payment Service
 	encryptionService := security.NewEncryptionService(constants.JWTSecret)

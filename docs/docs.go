@@ -914,6 +914,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/ErrResponse"
                         }
                     },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many purchases started from the address lately)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {

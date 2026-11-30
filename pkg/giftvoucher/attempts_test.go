@@ -75,3 +75,49 @@ func TestAForwardedAddressIsTrustedOnlyFromAProxyOfThePrivateNetwork(t *testing.
 		t.Errorf("another client behind the proxy: expected 404, got %d: %s", response.Code, response.Body)
 	}
 }
+
+func purchaseFrom(h *testharness.Harness, client testharness.Client) *testharness.Response {
+	return h.DoFrom(client, http.MethodPost, "/gift-vouchers/purchases", aliceBuys(5000), "")
+}
+
+func TestPurchasesAreRefusedForAnHourAfter10FromTheSameAddress(t *testing.T) {
+	h := testharness.New(t)
+	designateCollector(t, h, "vera@example.com")
+	buyer, neighbour := from("203.0.113.7"), from("198.51.100.20")
+
+	for i := range 10 {
+		if response := purchaseFrom(h, buyer); response.Code != http.StatusCreated {
+			t.Fatalf("purchase %d: expected 201, got %d: %s", i+1, response.Code, response.Body)
+		}
+	}
+
+	expectReason(t, purchaseFrom(h, buyer), http.StatusTooManyRequests, "too_many_attempts")
+	if started := len(h.Stripe.PaymentIntents()); started != 10 {
+		t.Errorf("expected no payment started once refused, got %d payments", started)
+	}
+	if response := purchaseFrom(h, neighbour); response.Code != http.StatusCreated {
+		t.Errorf("another address: expected 201, got %d: %s", response.Code, response.Body)
+	}
+
+	h.Clock.Advance(59 * time.Minute)
+	expectReason(t, purchaseFrom(h, buyer), http.StatusTooManyRequests, "too_many_attempts")
+	h.Clock.Advance(time.Minute)
+	if response := purchaseFrom(h, buyer); response.Code != http.StatusCreated {
+		t.Errorf("an hour later: expected 201, got %d: %s", response.Code, response.Body)
+	}
+}
+
+func TestPurchasesRefusedForAnInvalidAmountDoNotCount(t *testing.T) {
+	h := testharness.New(t)
+	designateCollector(t, h, "vera@example.com")
+	buyer := from("203.0.113.7")
+
+	for range 10 {
+		response := h.DoFrom(buyer, http.MethodPost, "/gift-vouchers/purchases", aliceBuys(999), "")
+		expectReason(t, response, http.StatusBadRequest, "invalid_gift_voucher_amount")
+	}
+
+	if response := purchaseFrom(h, buyer); response.Code != http.StatusCreated {
+		t.Errorf("after invalid amounts: expected 201, got %d: %s", response.Code, response.Body)
+	}
+}

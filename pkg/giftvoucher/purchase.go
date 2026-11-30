@@ -9,6 +9,7 @@ import (
 	"feldrise.com/balade/pkg/errors"
 	"feldrise.com/balade/pkg/giftvouchers"
 	"feldrise.com/balade/pkg/model"
+	"feldrise.com/balade/pkg/ratelimit"
 	"github.com/go-chi/render"
 )
 
@@ -39,12 +40,19 @@ func (config *Config) GetAvailability(w http.ResponseWriter, r *http.Request) {
 // @Success 201 {object} model.PaymentResponse
 // @Failure 400 {object} errors.ErrResponse "reason: invalid_gift_voucher_amount (not a whole number of euros from 10 € to 300 €)"
 // @Failure 409 {object} errors.ErrResponse "reason: gift_vouchers_unavailable (no collector with online payment)"
+// @Failure 429 {object} errors.ErrResponse "reason: too_many_attempts (too many purchases started from the address lately)"
 // @Failure 500 {object} errors.ErrResponse
 // @Router /gift-vouchers/purchases [post]
 func (config *Config) Purchase(w http.ResponseWriter, r *http.Request) {
 	var payload model.GiftVoucherPurchasePayload
 	if err := render.Bind(r, &payload); err != nil {
 		render.Render(w, r, errors.ErrInvalidRequest(err))
+		return
+	}
+
+	purchases := "ip:" + ratelimit.ClientIP(r)
+	if config.GiftVoucherPurchases.Blocked(purchases) {
+		render.Render(w, r, errors.ErrBusiness(http.StatusTooManyRequests, "too_many_attempts", "too many purchases were started lately, try again later"))
 		return
 	}
 
@@ -69,6 +77,8 @@ func (config *Config) Purchase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Every purchase started counts, whether paid or not: each is a Stripe payment.
+	config.GiftVoucherPurchases.RecordFailure(purchases)
 	render.Status(r, http.StatusCreated)
 	render.JSON(w, r, response)
 }

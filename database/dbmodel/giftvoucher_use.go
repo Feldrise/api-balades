@@ -54,9 +54,9 @@ func (u *GiftVoucherUse) NetAmount() int64 {
 	return max(u.Amount-u.RecreditedAmount, 0)
 }
 
-// maskedCode returns the normalized code with every character but the last 4
+// MaskedCode returns the normalized code with every character but the last 4
 // hidden, in groups of 4 separated by dashes.
-func maskedCode(code string) string {
+func MaskedCode(code string) string {
 	const visible, group = 4, 4
 	hidden := max(len(code)-visible, 0)
 	masked := strings.Repeat("*", hidden) + code[hidden:]
@@ -74,7 +74,7 @@ func (u *GiftVoucherUse) ToModel() model.ReservationGiftVoucherUse {
 	return model.ReservationGiftVoucherUse{
 		ID:               u.ID,
 		CreatedAt:        u.CreatedAt,
-		Code:             maskedCode(u.GiftVoucher.Code),
+		Code:             MaskedCode(u.GiftVoucher.Code),
 		Kind:             u.GiftVoucher.Kind,
 		Amount:           u.Amount,
 		RecreditedAmount: u.RecreditedAmount,

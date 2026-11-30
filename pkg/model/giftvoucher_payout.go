@@ -24,7 +24,7 @@ type GiftVoucherDebtLine struct {
 	UseID uint `json:"use_id"`
 	// CreatedAt is when the voucher was used, or the use recredited.
 	CreatedAt time.Time `json:"created_at"`
-	// Code of the voucher, in groups separated by dashes.
+	// Code of the voucher, in groups separated by dashes: hidden but its last 4 characters, e.g. ****-****-****-PQRS, to the guide owed.
 	Code          string     `json:"code"`
 	ReservationID uint       `json:"reservation_id"`
 	RambleID      uint       `json:"ramble_id"`

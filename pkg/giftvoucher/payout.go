@@ -149,7 +149,7 @@ func (config *Config) CancelPayout(w http.ResponseWriter, r *http.Request) {
 
 // GetOwed returns what the guide is owed
 // @Summary Get what the guide is owed for the gift vouchers
-// @Description What the collectors owe the guide of the user for the bought vouchers used on his rambles, not settled yet (negative when recredits of uses settled outweigh), the payouts made to him, not cancelled, and apart what offered vouchers paid him, never owed
+// @Description What the collectors owe the guide of the user for the bought vouchers used on his rambles, not settled yet (negative when recredits of uses settled outweigh), the payouts made to him, not cancelled, and apart what offered vouchers paid him, never owed. The codes of the vouchers are hidden but their last 4 characters
 // @Tags gift-vouchers
 // @Produce json
 // @Success 200 {object} model.GiftVoucherOwed

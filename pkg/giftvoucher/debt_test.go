@@ -404,3 +404,29 @@ func TestSimultaneousPayoutsNeverSettleALineTwice(t *testing.T) {
 		t.Errorf("expected a single payout, got %d", created)
 	}
 }
+
+func TestTheGuideOwedSeesTheCodesOfTheVouchersUsedHiddenButTheirLast4Characters(t *testing.T) {
+	h := testharness.New(t)
+	vera := h.DesignateCollector("vera@example.com")
+	tomUser := h.CreateUser("tom@example.com", "guide")
+	tom := h.CreatePayingGuide(tomUser)
+	ofTom := rambleOf(h, tom)
+	paidOut, stillDue, offered := h.BuyGiftVoucher(vera, 10000), h.BuyGiftVoucher(vera, 10000), h.OfferGiftVoucher(vera, 2000)
+	_, paidOutUse := h.PayWithGiftVoucher(ofTom, paidOut)
+	h.PayWithGiftVoucher(ofTom, stillDue)
+	h.PayWithGiftVoucher(ofTom, offered)
+	expectPaidOut(t, payOut(h, map[string]any{"guide_id": tom.ID, "paid_on": "2026-12-05", "use_ids": []uint{paidOutUse}}, collectorToken(h, vera)))
+
+	got := owed(t, h, h.Token(tomUser))
+
+	masked := func(code string) string { return "****-****-****-" + code[len(code)-4:] }
+	if len(got.Due) != 1 || len(got.Due[0].Lines) != 1 || got.Due[0].Lines[0].Code != masked(stillDue) {
+		t.Errorf("expected the code of the voucher due hidden but its last 4 characters, got %+v", got.Due)
+	}
+	if len(got.Payouts) != 1 || len(got.Payouts[0].Lines) != 1 || got.Payouts[0].Lines[0].Code != masked(paidOut) {
+		t.Errorf("expected the code of the voucher paid out hidden but its last 4 characters, got %+v", got.Payouts)
+	}
+	if len(got.Offered) != 1 || len(got.Offered[0].Lines) != 1 || got.Offered[0].Lines[0].Code != masked(offered) {
+		t.Errorf("expected the code of the offered voucher hidden but its last 4 characters, got %+v", got.Offered)
+	}
+}

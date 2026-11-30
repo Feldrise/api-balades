@@ -429,5 +429,22 @@ func (s *Service) Owed(user *dbmodel.User) (*model.GiftVoucherOwed, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The guide owed is no holder of the vouchers: he must not spend them.
+	for i := range due {
+		hideCodes(due[i].Lines)
+	}
+	for i := range paid {
+		hideCodes(paid[i].Lines)
+	}
+	for i := range offered {
+		hideCodes(offered[i].Lines)
+	}
 	return &model.GiftVoucherOwed{Due: due, Payouts: paid, Offered: offered}, nil
+}
+
+// hideCodes hides the codes of the lines but their last 4 characters.
+func hideCodes(lines []model.GiftVoucherDebtLine) {
+	for i := range lines {
+		lines[i].Code = dbmodel.MaskedCode(NormalizeCode(lines[i].Code))
+	}
 }

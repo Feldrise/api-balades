@@ -667,7 +667,7 @@ const docTemplate = `{
         },
         "/gift-vouchers/owed": {
             "get": {
-                "description": "What the collectors owe the guide of the user for the bought vouchers used on his rambles, not settled yet (negative when recredits of uses settled outweigh), the payouts made to him, not cancelled, and apart what offered vouchers paid him, never owed",
+                "description": "What the collectors owe the guide of the user for the bought vouchers used on his rambles, not settled yet (negative when recredits of uses settled outweigh), the payouts made to him, not cancelled, and apart what offered vouchers paid him, never owed. The codes of the vouchers are hidden but their last 4 characters",
                 "produces": [
                     "application/json"
                 ],
@@ -3650,7 +3650,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "code": {
-                    "description": "Code of the voucher, in groups separated by dashes.",
+                    "description": "Code of the voucher, in groups separated by dashes: hidden but its last 4 characters, e.g. ****-****-****-PQRS, to the guide owed.",
                     "type": "string"
                 },
                 "created_at": {

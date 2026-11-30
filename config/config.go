@@ -10,6 +10,7 @@ import (
 	"feldrise.com/balade/pkg/giftvouchers"
 	"feldrise.com/balade/pkg/notifications/email"
 	"feldrise.com/balade/pkg/payments"
+	"feldrise.com/balade/pkg/payments/receipt"
 	"feldrise.com/balade/pkg/payments/stripe"
 	"feldrise.com/balade/pkg/ratelimit"
 	"feldrise.com/balade/pkg/security"
@@ -208,6 +209,7 @@ func Build(constants Constants, databaseSession *gorm.DB, services Services) *Co
 		encryptionService,
 		services.Clock,
 		config.GiftVoucherService,
+		receipt.NewNotifier(config.ReservationRepository, services.EmailService, constants.ApplicationURL),
 	)
 
 	return &config

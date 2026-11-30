@@ -190,9 +190,9 @@ type PaymentRepository interface {
 	GetTotalAmountByGuide(guideID uint, status string) (int64, error)
 	// ForReservation locks the reservation and runs decide in a transaction with
 	// the reservation as it is once locked, with its Ramble, Participants and
-	// Payments, and a repository bound to the transaction. The payments of a
-	// reservation are so decided one at a time. A deleted reservation comes with
-	// its payments only. decide makes its calls to Stripe with ctx, which ends
+	// Payments and GiftVoucherUses, and a repository bound to the transaction.
+	// The payments of a reservation are so decided one at a time. A deleted
+	// reservation comes with its payments and uses of gift vouchers only. decide makes its calls to Stripe with ctx, which ends
 	// before the transaction.
 	ForReservation(reservationID uint, decide func(ctx context.Context, payments PaymentRepository, reservation *Reservation) error) error
 	// ForIdleReservation is ForReservation for a reconciliation in the
@@ -206,6 +206,15 @@ type PaymentRepository interface {
 	// decide gets nil when the payment does not exist. decide makes its calls
 	// to Stripe with ctx, which ends before the transaction.
 	ForPayment(paymentID uint, decide func(ctx context.Context, payments PaymentRepository, payment *Payment) error) error
+	// LockGiftVoucher locks, within ForReservation, the gift voucher of the
+	// normalized code, after the reservation, and returns it as it is once
+	// locked, nil when none has the code.
+	LockGiftVoucher(code string) (*GiftVoucher, error)
+	// RecordGiftVoucherUse records, within ForReservation, the use and takes
+	// its amount from the balance of its voucher. It fails with
+	// ErrGiftVoucherBalanceTooLow, recording nothing, rather than taking the
+	// balance below 0.
+	RecordGiftVoucherUse(use *GiftVoucherUse) error
 }
 
 type paymentRepository struct {
@@ -495,6 +504,9 @@ func (r *paymentRepository) forReservation(reservationID uint, timeout time.Dura
 
 		if reservation.DeletedAt.Valid {
 			if err := tx.Where("reservation_id = ?", reservationID).Order("created_at ASC").Find(&reservation.Payments).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("reservation_id = ?", reservationID).Order("created_at ASC").Find(&reservation.GiftVoucherUses).Error; err != nil {
 				return err
 			}
 		} else if err := preloadReservation(tx).First(&reservation, reservationID).Error; err != nil {

@@ -60,6 +60,30 @@ type RambleCancellationData struct {
 	CancellationReason string
 }
 
+// PaymentConfirmationData is the email telling the booker that the
+// reservation is paid, by card and gift vouchers. Amounts are formatted, e.g.
+// "18,50 €".
+type PaymentConfirmationData struct {
+	Title    string
+	Date     string
+	Location string
+	// Amount is the amount of the reservation, all paid.
+	Amount string
+	// PaidByCard is the part paid by card, empty when none.
+	PaidByCard string
+	// GiftVoucherUses are the parts paid by gift vouchers.
+	GiftVoucherUses []GiftVoucherUseInfo
+	ReservationURL  string
+}
+
+type GiftVoucherUseInfo struct {
+	// Kind is « Bon cadeau » or « Bon offert ».
+	Kind string
+	// Code is hidden but its last 4 characters.
+	Code   string
+	Amount string
+}
+
 // GiftVoucherData is the email of a gift voucher, with its code. Its free
 // texts are written by the buyer: the template escapes them.
 type GiftVoucherData struct {

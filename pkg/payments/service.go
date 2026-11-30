@@ -40,6 +40,17 @@ type PaymentService interface {
 	// user holds it, and gives up early on a slow Stripe, so that it never
 	// makes the user wait. The next reconciliation catches up.
 	ReconcileObsoletePayments(reservation *dbmodel.Reservation) error
+	// PreviewGiftVoucher tells what the voucher would pay of the reservation,
+	// as they are, without taking anything from it: the least of its balance
+	// and the amount due. voucher is nil when no voucher has the code typed.
+	// It fails with ErrGiftVoucherUnknown and the other errors of gift
+	// vouchers, or the errors of a reservation not payable.
+	PreviewGiftVoucher(reservation *dbmodel.Reservation, voucher *dbmodel.GiftVoucher) (*GiftVoucherUse, error)
+	// UseGiftVoucher takes from the voucher of the normalized code what it
+	// pays of the reservation, once both are locked, and fails as
+	// PreviewGiftVoucher does, or with ErrPaymentBeingCollected. See
+	// paymentService.UseGiftVoucher.
+	UseGiftVoucher(reservationID uint, code string) (*GiftVoucherUse, error)
 	ProcessPaymentSuccess(paymentIntentID string) error
 	ProcessPaymentFailure(paymentIntentID string, failureReason ...string) error
 	RefundPayment(paymentID uint, amount *int64, reason *string) error
@@ -92,6 +103,7 @@ type paymentService struct {
 	encryptionService security.EncryptionService
 	clock             clock.Clock
 	giftVouchers      GiftVoucherIssuer
+	notifier          ReservationPaidNotifier
 	// loggedBeingCollected are the IDs of the obsolete payments found being
 	// collected on Stripe and logged, so as to log each once.
 	loggedBeingCollected sync.Map
@@ -105,6 +117,7 @@ func NewPaymentService(
 	encryptionService security.EncryptionService,
 	clock clock.Clock,
 	giftVouchers GiftVoucherIssuer,
+	notifier ReservationPaidNotifier,
 ) PaymentService {
 	return &paymentService{
 		paymentRepo:       paymentRepo,
@@ -114,6 +127,7 @@ func NewPaymentService(
 		encryptionService: encryptionService,
 		clock:             clock,
 		giftVouchers:      giftVouchers,
+		notifier:          notifier,
 	}
 }
 
@@ -426,8 +440,9 @@ func (s *paymentService) checkPayable(reservation *dbmodel.Reservation) error {
 
 func (s *paymentService) ProcessPaymentSuccess(paymentIntentID string) error {
 	// A late event never brings back a refunded payment.
-	if err := s.recordStatus(paymentIntentID, dbmodel.CollectedPaymentStatuses, collectedChanges()); err != nil {
-		return err
+	updated, err := s.paymentRepo.UpdateByStripePaymentIntentID(paymentIntentID, dbmodel.CollectedPaymentStatuses, collectedChanges())
+	if err != nil {
+		return fmt.Errorf("failed to update payment: %w", err)
 	}
 
 	// Whether the status was recorded now or by a previous delivery of the
@@ -435,6 +450,13 @@ func (s *paymentService) ProcessPaymentSuccess(paymentIntentID string) error {
 	payment, err := s.paymentRepo.FindByStripePaymentIntentID(paymentIntentID)
 	if err != nil {
 		return fmt.Errorf("failed to find payment: %w", err)
+	}
+	if payment == nil {
+		return errPaymentNotFound
+	}
+	if updated && payment.ReservationID != nil && s.notifier != nil {
+		// Told once, when the payment is recorded paid.
+		s.notifier.ReservationPaid(*payment.ReservationID)
 	}
 	return s.giftVouchers.IssueForPayment(payment.ID)
 }

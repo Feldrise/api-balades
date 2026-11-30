@@ -1,0 +1,96 @@
+package dbmodel
+
+import (
+	"errors"
+	"strings"
+
+	"feldrise.com/balade/pkg/model"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// GiftVoucherUse is an amount taken from a gift voucher to pay a reservation.
+// It is final: only the guide of the ramble gives it back, by recrediting it.
+type GiftVoucherUse struct {
+	gorm.Model
+
+	GiftVoucherID uint        `gorm:"not null;index"`
+	GiftVoucher   GiftVoucher `gorm:"foreignKey:GiftVoucherID"`
+	ReservationID uint        `gorm:"not null;index"`
+	// GuideID is the paying guide of the ramble when the voucher was used: the
+	// guide the use is owed to, whoever pays the ramble since.
+	GuideID uint  `gorm:"not null;index"`
+	Guide   Guide `gorm:"foreignKey:GuideID"`
+
+	Amount int64 `gorm:"not null;check:chk_gift_voucher_uses_amount,amount > 0"` // in cents
+	// RecreditedAmount is the part of the amount given back to the voucher so far.
+	RecreditedAmount int64 `gorm:"not null;default:0"`
+}
+
+// NetAmount returns the amount in cents of the use kept: its amount minus what
+// was recredited.
+func (u *GiftVoucherUse) NetAmount() int64 {
+	return max(u.Amount-u.RecreditedAmount, 0)
+}
+
+// maskedCode returns the normalized code with every character but the last 4
+// hidden, in groups of 4 separated by dashes.
+func maskedCode(code string) string {
+	const visible, group = 4, 4
+	hidden := max(len(code)-visible, 0)
+	masked := strings.Repeat("*", hidden) + code[hidden:]
+
+	var groups []string
+	for len(masked) > group {
+		groups = append(groups, masked[:group])
+		masked = masked[group:]
+	}
+	return strings.Join(append(groups, masked), "-")
+}
+
+// ToModel requires the GiftVoucher to be loaded.
+func (u *GiftVoucherUse) ToModel() model.ReservationGiftVoucherUse {
+	return model.ReservationGiftVoucherUse{
+		ID:               u.ID,
+		CreatedAt:        u.CreatedAt,
+		Code:             maskedCode(u.GiftVoucher.Code),
+		Kind:             u.GiftVoucher.Kind,
+		Amount:           u.Amount,
+		RecreditedAmount: u.RecreditedAmount,
+		NetAmount:        u.NetAmount(),
+	}
+}
+
+// ErrGiftVoucherBalanceTooLow tells that the balance of the voucher no longer
+// covers the use: nothing was recorded.
+var ErrGiftVoucherBalanceTooLow = errors.New("the balance of the gift voucher is lower than the use")
+
+// LockGiftVoucher locks the gift voucher of the normalized code for the
+// transaction of ForReservation, and returns it as it is once locked, nil when
+// none has the code. The reservation is locked first: always in this order.
+func (r *paymentRepository) LockGiftVoucher(code string) (*GiftVoucher, error) {
+	var voucher GiftVoucher
+	err := r.db.Clauses(clause.Locking{Strength: "UPDATE"}).Where("code = ?", code).First(&voucher).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &voucher, nil
+}
+
+// RecordGiftVoucherUse records the use and takes its amount from the balance
+// of its voucher, in a single statement that never takes the balance below 0.
+func (r *paymentRepository) RecordGiftVoucherUse(use *GiftVoucherUse) error {
+	taken := r.db.Model(&GiftVoucher{}).
+		Where("id = ? AND balance >= ?", use.GiftVoucherID, use.Amount).
+		Update("balance", gorm.Expr("balance - ?", use.Amount))
+	if taken.Error != nil {
+		return taken.Error
+	}
+	if taken.RowsAffected == 0 {
+		return ErrGiftVoucherBalanceTooLow
+	}
+	return r.db.Omit("GiftVoucher", "Guide").Create(use).Error
+}

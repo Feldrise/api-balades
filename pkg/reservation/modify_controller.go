@@ -264,10 +264,19 @@ func (config *Config) requestReservation(w http.ResponseWriter, r *http.Request)
 // owes, even after the ramble. When the payment cannot be prepared, the change stays saved and
 // payment_unavailable tells to pay later.
 func (config *Config) respondWithPayment(w http.ResponseWriter, r *http.Request, id uint) {
+	if result, ok := config.withPayment(w, r, id); ok {
+		render.JSON(w, r, result)
+	}
+}
+
+// withPayment returns the reservation as saved with the payment of the amount
+// it still owes, as respondWithPayment renders it, and renders the error when
+// it fails.
+func (config *Config) withPayment(w http.ResponseWriter, r *http.Request, id uint) (*model.ReservationWithPayment, bool) {
 	reservation, err := config.ReservationRepository.FindByID(id)
 	if err != nil {
 		render.Render(w, r, errors.ErrServerError(err))
-		return
+		return nil, false
 	}
 
 	result := &model.ReservationWithPayment{}
@@ -285,7 +294,7 @@ func (config *Config) respondWithPayment(w http.ResponseWriter, r *http.Request,
 			if notPayable := notPayableError(err); notPayable != nil {
 				// The reservation stopped being payable since it was read.
 				render.Render(w, r, renderError(notPayable))
-				return
+				return nil, false
 			}
 			if !stderrors.Is(err, payments.ErrNothingToPay) {
 				// The change is saved: the payment is made later, by confirming again.
@@ -296,14 +305,14 @@ func (config *Config) respondWithPayment(w http.ResponseWriter, r *http.Request,
 
 		if reservation, err = config.ReservationRepository.FindByID(id); err != nil {
 			render.Render(w, r, errors.ErrServerError(err))
-			return
+			return nil, false
 		}
 	} else {
 		config.cancelObsoletePayments(reservation)
 	}
 
 	result.Reservation = reservation.ToModel()
-	render.JSON(w, r, result)
+	return result, true
 }
 
 // notPayableError returns the business error telling why the payment service

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"feldrise.com/balade/database"
@@ -409,4 +410,50 @@ func (h *Harness) BuyGiftVoucher(collector *dbmodel.Guide, amount int64) string 
 		h.t.Fatalf("buying a gift voucher: unexpected email data %T", sent[len(sent)-1].Data)
 	}
 	return data.Code
+}
+
+// CancelGiftVoucher cancels the gift voucher of the code, as its collector
+// does, its balance going to 0.
+// TODO(#15): cancel through the API once it lets the collector do so.
+func (h *Harness) CancelGiftVoucher(code string) {
+	h.t.Helper()
+
+	cancelledAt := h.Clock.Now()
+	reason := "Annulé pour le test"
+	result := h.DB.Model(&dbmodel.GiftVoucher{}).
+		Where("code = ?", strings.ToUpper(strings.ReplaceAll(code, "-", ""))).
+		Updates(map[string]any{"status": dbmodel.GiftVoucherStatusCancelled, "balance": 0, "cancelled_at": cancelledAt, "cancellation_reason": reason})
+	if result.Error != nil || result.RowsAffected != 1 {
+		h.t.Fatalf("cancelling gift voucher %s: %v (%d cancelled)", code, result.Error, result.RowsAffected)
+	}
+}
+
+// OfferGiftVoucher issues a gift voucher of amount cents offered by the
+// collector, and returns its code.
+// TODO(#15): offer it through the API once it lets the collector do so.
+func (h *Harness) OfferGiftVoucher(collector *dbmodel.Guide, amount int64) string {
+	h.t.Helper()
+
+	var count int64
+	h.DB.Model(&dbmodel.GiftVoucher{}).Count(&count)
+	recipient := "winner@example.com"
+	reason := "Jeu concours"
+	issuedAt := h.Clock.Now()
+	voucher := &dbmodel.GiftVoucher{
+		Code:             fmt.Sprintf("OFFRDVCHR%07d", count+1),
+		Kind:             dbmodel.GiftVoucherKindOffered,
+		InitialAmount:    amount,
+		Balance:          amount,
+		IssuedAt:         issuedAt,
+		ExpiresAt:        issuedAt.AddDate(1, 0, 0),
+		Status:           dbmodel.GiftVoucherStatusActive,
+		CollectorGuideID: collector.ID,
+		RecipientEmail:   &recipient,
+		InternalReason:   &reason,
+		EmailSentAt:      &issuedAt,
+	}
+	if err := h.DB.Omit("CollectorGuide").Create(voucher).Error; err != nil {
+		h.t.Fatalf("offering a gift voucher: %v", err)
+	}
+	return voucher.Code
 }

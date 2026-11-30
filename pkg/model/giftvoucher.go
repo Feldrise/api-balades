@@ -99,3 +99,34 @@ type GiftVoucherBalance struct {
 	// Status is active, expired, exhausted (no balance left) or cancelled.
 	Status string `json:"status"`
 } // @name GiftVoucherBalance
+
+type GiftVoucherUsePayload struct {
+	// Code as typed: its case, spaces and dashes do not matter.
+	Code string `json:"code"`
+} // @name GiftVoucherUsePayload
+
+func (p *GiftVoucherUsePayload) Bind(r *http.Request) error {
+	if strings.TrimSpace(p.Code) == "" {
+		return errors.New("code is required")
+	}
+	return nil
+}
+
+// GiftVoucherUse is what a gift voucher pays, or would pay, of a reservation.
+type GiftVoucherUse struct {
+	// Code in groups separated by dashes.
+	Code string `json:"code"`
+	// Amount in cents taken from the voucher: the least of its balance and the amount due.
+	Amount int64 `json:"amount"`
+	// VoucherBalance is the balance in cents left on the voucher after the use.
+	VoucherBalance int64 `json:"voucher_balance"`
+	// AmountDue is the amount in cents the reservation still owes after the use, to pay by card.
+	AmountDue int64 `json:"amount_due"`
+} // @name GiftVoucherUse
+
+// ReservationPaidByGiftVoucher is the reservation once a gift voucher paid
+// part of it, with the payment by card of the rest, if any.
+type ReservationPaidByGiftVoucher struct {
+	*ReservationWithPayment
+	GiftVoucherUse GiftVoucherUse `json:"gift_voucher_use"`
+} // @name ReservationPaidByGiftVoucher

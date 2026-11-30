@@ -289,6 +289,21 @@ func (r *Response) JSON(t *testing.T, target any) {
 func (h *Harness) Do(method string, path string, body any, token string) *Response {
 	h.t.Helper()
 
+	return h.DoFrom(Client{}, method, path, body, token)
+}
+
+// Client is where a request comes from.
+type Client struct {
+	// RemoteAddr is the address of the peer, "192.0.2.1:1234" when empty.
+	RemoteAddr string
+	// Headers are added to the request, such as X-Forwarded-For.
+	Headers map[string]string
+}
+
+// DoFrom is Do for a request coming from client.
+func (h *Harness) DoFrom(client Client, method string, path string, body any, token string) *Response {
+	h.t.Helper()
+
 	var reader io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -302,6 +317,12 @@ func (h *Harness) Do(method string, path string, body any, token string) *Respon
 	request.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	if client.RemoteAddr != "" {
+		request.RemoteAddr = client.RemoteAddr
+	}
+	for name, value := range client.Headers {
+		request.Header.Set(name, value)
 	}
 
 	recorder := httptest.NewRecorder()

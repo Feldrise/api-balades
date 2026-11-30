@@ -2,13 +2,16 @@ package config
 
 import (
 	"os"
+	"time"
 
 	"feldrise.com/balade/database"
 	"feldrise.com/balade/database/dbmodel"
 	"feldrise.com/balade/pkg/clock"
+	"feldrise.com/balade/pkg/giftvouchers"
 	"feldrise.com/balade/pkg/notifications/email"
 	"feldrise.com/balade/pkg/payments"
 	"feldrise.com/balade/pkg/payments/stripe"
+	"feldrise.com/balade/pkg/ratelimit"
 	"feldrise.com/balade/pkg/security"
 	"github.com/spf13/viper"
 	"gorm.io/driver/postgres"
@@ -56,12 +59,25 @@ type Config struct {
 	UserRepository                   dbmodel.UserRepository
 	RoleRepository                   dbmodel.RoleRepository
 	PaymentRepository                dbmodel.PaymentRepository
+	GiftVoucherRepository            dbmodel.GiftVoucherRepository
 
 	// Services
-	EmailService   email.EmailService
-	PaymentService payments.PaymentService
-	Clock          clock.Clock
+	EmailService       email.EmailService
+	PaymentService     payments.PaymentService
+	GiftVoucherService *giftvouchers.Service
+	Clock              clock.Clock
+
+	// GiftVoucherAttempts counts the unknown codes of gift vouchers tried by
+	// each client, to refuse a client trying too many.
+	GiftVoucherAttempts *ratelimit.AttemptLimiter
 }
+
+// A client trying giftVoucherAttemptsLimit unknown codes of gift vouchers
+// within giftVoucherAttemptsWindow is refused until the oldest is older.
+const (
+	giftVoucherAttemptsLimit  = 10
+	giftVoucherAttemptsWindow = time.Hour
+)
 
 // Services are the external dependencies of the API, replaced by fakes in tests.
 type Services struct {
@@ -167,12 +183,23 @@ func Build(constants Constants, databaseSession *gorm.DB, services Services) *Co
 	config.UserRepository = dbmodel.NewUserRepository(databaseSession)
 	config.RoleRepository = dbmodel.NewRoleRepository(databaseSession)
 	config.PaymentRepository = dbmodel.NewPaymentRepository(databaseSession, services.PaymentTimeouts)
+	config.GiftVoucherRepository = dbmodel.NewGiftVoucherRepository(databaseSession)
 
 	config.EmailService = services.EmailService
 	config.Clock = services.Clock
+	config.GiftVoucherAttempts = ratelimit.NewAttemptLimiter(services.Clock, giftVoucherAttemptsLimit, giftVoucherAttemptsWindow)
 
 	// Payment Service
 	encryptionService := security.NewEncryptionService(constants.JWTSecret)
+	config.GiftVoucherService = giftvouchers.NewService(
+		config.GiftVoucherRepository,
+		config.GuideRepository,
+		services.StripeService,
+		encryptionService,
+		services.EmailService,
+		services.Clock,
+		constants.ApplicationURL,
+	)
 	config.PaymentService = payments.NewPaymentService(
 		config.PaymentRepository,
 		config.RambleRepository,
@@ -180,6 +207,7 @@ func Build(constants Constants, databaseSession *gorm.DB, services Services) *Co
 		services.StripeService,
 		encryptionService,
 		services.Clock,
+		config.GiftVoucherService,
 	)
 
 	return &config

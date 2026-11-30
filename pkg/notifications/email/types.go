@@ -60,6 +60,22 @@ type RambleCancellationData struct {
 	CancellationReason string
 }
 
+// GiftVoucherData is the email of a gift voucher, with its code. Its free
+// texts are written by the buyer: the template escapes them.
+type GiftVoucherData struct {
+	BuyerName       string
+	BeneficiaryName string
+	Message         string
+	// Amount is formatted, e.g. "50,00 €".
+	Amount string
+	// Code is displayed in groups separated by dashes.
+	Code string
+	// ExpiresAt is formatted, e.g. "15 juin 2030".
+	ExpiresAt string
+	// BalanceURL is the page where the balance of the voucher is looked up.
+	BalanceURL string
+}
+
 // Service
 
 type Credentials struct {
@@ -69,6 +85,13 @@ type Credentials struct {
 	Password string
 }
 
+// Attachment is a file joined to an email, held in memory.
+type Attachment struct {
+	Name        string
+	ContentType string
+	Content     []byte
+}
+
 type EmailService interface {
-	Send(to string, subject string, templateName string, data interface{}, attachments ...string) error
+	Send(to string, subject string, templateName string, data interface{}, attachments ...Attachment) error
 }

@@ -66,6 +66,19 @@ var (
 	ErrRefundRefused           = errors.New("stripe refused the refund")
 )
 
+// GiftVoucherPurchaseMetadataKey marks the payment intents of the purchases
+// of gift vouchers, so that their events are told from those of payment
+// intents of other applications.
+const GiftVoucherPurchaseMetadataKey = "gift_voucher_purchase"
+
+// GiftVoucherIssuer issues the gift voucher bought by a payment, once paid.
+type GiftVoucherIssuer interface {
+	// IssueForPayment issues, once however often it is called, the voucher
+	// bought by the payment, and does nothing when the payment is not the
+	// purchase of a voucher. It fails when it must be called again.
+	IssueForPayment(paymentID uint) error
+}
+
 type PayerInfo struct {
 	Email string
 	Name  string
@@ -78,6 +91,7 @@ type paymentService struct {
 	stripeService     stripe.StripeService
 	encryptionService security.EncryptionService
 	clock             clock.Clock
+	giftVouchers      GiftVoucherIssuer
 	// loggedBeingCollected are the IDs of the obsolete payments found being
 	// collected on Stripe and logged, so as to log each once.
 	loggedBeingCollected sync.Map
@@ -90,6 +104,7 @@ func NewPaymentService(
 	stripeService stripe.StripeService,
 	encryptionService security.EncryptionService,
 	clock clock.Clock,
+	giftVouchers GiftVoucherIssuer,
 ) PaymentService {
 	return &paymentService{
 		paymentRepo:       paymentRepo,
@@ -98,6 +113,7 @@ func NewPaymentService(
 		stripeService:     stripeService,
 		encryptionService: encryptionService,
 		clock:             clock,
+		giftVouchers:      giftVouchers,
 	}
 }
 
@@ -410,7 +426,17 @@ func (s *paymentService) checkPayable(reservation *dbmodel.Reservation) error {
 
 func (s *paymentService) ProcessPaymentSuccess(paymentIntentID string) error {
 	// A late event never brings back a refunded payment.
-	return s.recordStatus(paymentIntentID, dbmodel.CollectedPaymentStatuses, collectedChanges())
+	if err := s.recordStatus(paymentIntentID, dbmodel.CollectedPaymentStatuses, collectedChanges()); err != nil {
+		return err
+	}
+
+	// Whether the status was recorded now or by a previous delivery of the
+	// event, which may have failed to issue the voucher.
+	payment, err := s.paymentRepo.FindByStripePaymentIntentID(paymentIntentID)
+	if err != nil {
+		return fmt.Errorf("failed to find payment: %w", err)
+	}
+	return s.giftVouchers.IssueForPayment(payment.ID)
 }
 
 func (s *paymentService) ProcessPaymentFailure(paymentIntentID string, failureReason ...string) error {
@@ -480,16 +506,18 @@ func (s *paymentService) recordRefund(paymentIntentID string, refunded int64) er
 }
 
 // ignoreForeignPayment ignores the failure to find the payment of the event when
-// its payment intent was not created by the application (it has no reservation
-// in its metadata), as another application on the same Stripe account may
-// create some. A reservation payment not recorded yet fails, so that Stripe
-// delivers the event again.
+// its payment intent was not created by the application (it has neither a
+// reservation nor the purchase of a gift voucher in its metadata), as another
+// application on the same Stripe account may create some. A payment of the
+// application not recorded yet fails, so that Stripe delivers the event again.
 func ignoreForeignPayment(eventData *stripe.WebhookEventData, err error) error {
 	if !errors.Is(err, errPaymentNotFound) {
 		return err
 	}
-	if _, ok := eventData.Metadata["reservation_id"]; ok {
-		return err
+	for _, key := range []string{"reservation_id", GiftVoucherPurchaseMetadataKey} {
+		if _, ok := eventData.Metadata[key]; ok {
+			return err
+		}
 	}
 	log.Printf("Ignoring webhook event %s on payment intent %s, not created by the application", eventData.EventType, eventData.PaymentIntentID)
 	return nil
@@ -765,12 +793,17 @@ func (s *paymentService) getPaymentGuide(ramble *dbmodel.Ramble) (*dbmodel.Guide
 }
 
 func (s *paymentService) getGuideCredentials(guide *dbmodel.Guide) (stripe.GuideStripeCredentials, error) {
+	return GuideCredentials(s.encryptionService, guide)
+}
+
+// GuideCredentials returns the Stripe credentials of the guide, decrypted.
+func GuideCredentials(encryptionService security.EncryptionService, guide *dbmodel.Guide) (stripe.GuideStripeCredentials, error) {
 	if guide.StripeSecretKey == nil || guide.StripePublicKey == nil {
 		return stripe.GuideStripeCredentials{}, errors.New("guide stripe credentials not configured")
 	}
 
 	// Decrypt secret key
-	secretKey, err := s.encryptionService.Decrypt(*guide.StripeSecretKey)
+	secretKey, err := encryptionService.Decrypt(*guide.StripeSecretKey)
 	if err != nil {
 		return stripe.GuideStripeCredentials{}, fmt.Errorf("failed to decrypt secret key: %w", err)
 	}
@@ -785,7 +818,7 @@ func (s *paymentService) getGuideCredentials(guide *dbmodel.Guide) (stripe.Guide
 	}
 
 	if guide.StripeWebhookSecret != nil {
-		webhookSecret, err := s.encryptionService.Decrypt(*guide.StripeWebhookSecret)
+		webhookSecret, err := encryptionService.Decrypt(*guide.StripeWebhookSecret)
 		if err != nil {
 			return stripe.GuideStripeCredentials{}, fmt.Errorf("failed to decrypt webhook secret: %w", err)
 		}

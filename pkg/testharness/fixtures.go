@@ -123,6 +123,15 @@ const PaymentGuideWebhookSecret = "whsec_test_guide"
 func (h *Harness) createPayingGuide() *dbmodel.Guide {
 	h.t.Helper()
 
+	return h.CreatePayingGuide(nil)
+}
+
+// CreatePayingGuide inserts a guide with online payment, Stripe credentials
+// (see PaymentGuidePublicKey) and a webhook signed with
+// PaymentGuideWebhookSecret, linked to user when not nil.
+func (h *Harness) CreatePayingGuide(user *dbmodel.User) *dbmodel.Guide {
+	h.t.Helper()
+
 	encryption := security.NewEncryptionService(jwtSecret)
 	secretKey, err := encryption.Encrypt("sk_test_guide")
 	if err != nil {
@@ -144,6 +153,10 @@ func (h *Harness) createPayingGuide() *dbmodel.Guide {
 		StripeSecretKey:     &secretKey,
 		StripeWebhookSecret: &webhookSecret,
 		PaymentEnabled:      true,
+	}
+	if user != nil {
+		guide.UserID = &user.ID
+		guide.Email = user.Email
 	}
 	if err := h.DB.Create(guide).Error; err != nil {
 		h.t.Fatalf("creating paying guide: %v", err)
@@ -350,4 +363,50 @@ func (h *Harness) sendStripeEvent(guideID uint, event map[string]any) *Response 
 	h.Router.ServeHTTP(recorder, request)
 
 	return &Response{Code: recorder.Code, Body: recorder.Body.Bytes()}
+}
+
+// DesignateCollector makes a guide with online payment, linked to an account
+// created with address, the collector of the sales of gift vouchers, as an
+// admin does through the API.
+func (h *Harness) DesignateCollector(address string) *dbmodel.Guide {
+	h.t.Helper()
+
+	guide := h.CreatePayingGuide(h.CreateUser(address, "guide"))
+	admin := h.Token(h.CreateUser("admin-"+address, "admin"))
+	response := h.Do(http.MethodPut, "/gift-vouchers/collector", map[string]any{"guide_id": guide.ID}, admin)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("designating the collector: expected 200, got %d: %s", response.Code, response.Body)
+	}
+	return guide
+}
+
+// BuyGiftVoucher buys a gift voucher of amount cents from the collector, as a
+// visitor does through the API, and pays it: its payment intent succeeds on
+// the Stripe of the collector. It returns the code of the voucher, as
+// emailed to the buyer.
+func (h *Harness) BuyGiftVoucher(collector *dbmodel.Guide, amount int64) string {
+	h.t.Helper()
+
+	response := h.Do(http.MethodPost, "/gift-vouchers/purchases", map[string]any{
+		"buyer_name":  "Acheteur",
+		"buyer_email": "buyer@example.com",
+		"amount":      amount,
+	}, "")
+	if response.Code != http.StatusCreated {
+		h.t.Fatalf("buying a gift voucher: expected 201, got %d: %s", response.Code, response.Body)
+	}
+	intents := h.Stripe.PaymentIntents()
+	if response := h.SendStripeWebhook(collector.ID, "payment_intent.succeeded", intents[len(intents)-1].ID); response.Code != http.StatusOK {
+		h.t.Fatalf("paying the gift voucher: expected 200, got %d: %s", response.Code, response.Body)
+	}
+
+	sent := h.Emails.SentWithTemplate("gift_voucher")
+	if len(sent) == 0 {
+		h.t.Fatalf("buying a gift voucher: no voucher emailed")
+	}
+	data, ok := sent[len(sent)-1].Data.(email.GiftVoucherData)
+	if !ok {
+		h.t.Fatalf("buying a gift voucher: unexpected email data %T", sent[len(sent)-1].Data)
+	}
+	return data.Code
 }

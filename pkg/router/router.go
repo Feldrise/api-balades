@@ -5,6 +5,7 @@ import (
 
 	"feldrise.com/balade/config"
 	"feldrise.com/balade/pkg/authentication"
+	"feldrise.com/balade/pkg/giftvoucher"
 	"feldrise.com/balade/pkg/guide"
 	apimiddleware "feldrise.com/balade/pkg/middleware"
 	"feldrise.com/balade/pkg/payment"
@@ -41,6 +42,7 @@ func New(configuration *config.Config) *chi.Mux {
 		r.Mount("/rambles", ramble.New(configuration).Routes())
 		r.Mount("/reservations", reservation.New(configuration).Routes())
 		r.Mount("/payments", payment.Routes(configuration))
+		r.Mount("/gift-vouchers", giftvoucher.New(configuration).Routes())
 	})
 
 	fs := http.FileServer(http.Dir(configuration.Constants.DataPath + "/uploads"))

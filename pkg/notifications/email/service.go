@@ -3,6 +3,7 @@ package email
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"text/template"
 
 	"gopkg.in/gomail.v2"
@@ -20,7 +21,7 @@ func NewEmailService(templatesPath string, credentials Credentials) EmailService
 	}
 }
 
-func (s *emailService) Send(to string, subject string, templateName string, data interface{}, attachments ...string) error {
+func (s *emailService) Send(to string, subject string, templateName string, data interface{}, attachments ...Attachment) error {
 	m := gomail.NewMessage()
 
 	m.SetHeader("From", fmt.Sprintf("\"Balade EcoLogique\" <%s>", s.Credentials.Email))
@@ -37,7 +38,13 @@ func (s *emailService) Send(to string, subject string, templateName string, data
 
 	// Add attachments if any
 	for _, attachment := range attachments {
-		m.Attach(attachment)
+		m.Attach(attachment.Name,
+			gomail.SetHeader(map[string][]string{"Content-Type": {attachment.ContentType}}),
+			gomail.SetCopyFunc(func(w io.Writer) error {
+				_, err := w.Write(attachment.Content)
+				return err
+			}),
+		)
 	}
 
 	d := gomail.NewDialer(s.Credentials.Host, s.Credentials.Port, s.Credentials.Email, s.Credentials.Password)

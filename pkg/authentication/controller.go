@@ -174,6 +174,22 @@ func (config *Config) VerifyAuthenticate(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// The user is answered with his roles and permissions, as /authentication/me
+	// does, so that the app grants him his spaces as soon as he signs in.
+	dbUser, err = config.UserRepository.FindByID(dbUser.ID, &dbmodel.UserFieldsToInclude{
+		UserProfile: true,
+	})
+
+	if err != nil {
+		render.Render(w, r, errors.ErrServerError(err))
+		return
+	}
+
+	if dbUser == nil {
+		render.Render(w, r, errors.ErrUnauthorized("invalid email"))
+		return
+	}
+
 	type UserWithToken struct {
 		User  model.User `json:"user"`
 		Token string     `json:"token"`

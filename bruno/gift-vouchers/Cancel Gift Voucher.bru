@@ -1,0 +1,24 @@
+meta {
+  name: Cancel Gift Voucher
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{base_url}}/gift-vouchers/{{gift_voucher_id}}/cancel
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  {
+    "reason": "Bon émis par erreur"
+  }
+}
+docs {
+  Its collector, or admin allowed to manage payments: cancels the voucher with the reason, its balance going to 0. Its uses stay due. 409 `gift_voucher_cancelled` when cancelled already. A purchased voucher is also cancelled automatically once its payment is refunded (charge.refunded) or disputed (charge.dispute.created) on Stripe.
+}

@@ -107,6 +107,71 @@ definitions:
         description: user-level status message
         type: string
     type: object
+  GiftVoucher:
+    properties:
+      balance:
+        description: in cents
+        type: integer
+      beneficiary_name:
+        type: string
+      buyer_email:
+        type: string
+      buyer_name:
+        description: BuyerName and BuyerEmail are those of the buyer of a purchased
+          voucher.
+        type: string
+      cancellation_reason:
+        type: string
+      cancelled_at:
+        type: string
+      code:
+        description: Code in groups separated by dashes.
+        type: string
+      collector_guide_id:
+        description: CollectorGuideID is the collector who sold or offered the voucher.
+        type: integer
+      expires_at:
+        type: string
+      id:
+        type: integer
+      initial_amount:
+        description: in cents
+        type: integer
+      internal_reason:
+        type: string
+      issued_at:
+        type: string
+      kind:
+        description: Kind is purchased or offered.
+        type: string
+      message:
+        type: string
+      recipient_email:
+        description: RecipientEmail and InternalReason are those of an offered voucher.
+        type: string
+      status:
+        description: Status is active, expired, exhausted (no balance left) or cancelled.
+        type: string
+      uses:
+        description: Uses are the amounts taken from the voucher, oldest first.
+        items:
+          $ref: '#/definitions/GiftVoucherUseDetail'
+        type: array
+    type: object
+  GiftVoucherAccess:
+    properties:
+      manage:
+        description: |-
+          Manage tells whether the user sees and cancels gift vouchers: an admin
+          allowed to manage payments sees them all, a collector, current or former,
+          those he collected.
+        type: boolean
+      offer:
+        description: |-
+          Offer tells whether the user offers gift vouchers: an admin allowed to
+          manage payments, or the current collector.
+        type: boolean
+    type: object
   GiftVoucherAvailability:
     properties:
       available:
@@ -131,6 +196,12 @@ definitions:
         description: Status is active, expired, exhausted (no balance left) or cancelled.
         type: string
     type: object
+  GiftVoucherCancelPayload:
+    properties:
+      reason:
+        description: Reason tells why the voucher is cancelled.
+        type: string
+    type: object
   GiftVoucherCollector:
     properties:
       guide_id:
@@ -142,6 +213,24 @@ definitions:
     properties:
       code:
         description: 'Code as typed: its case, spaces and dashes do not matter.'
+        type: string
+    type: object
+  GiftVoucherOfferPayload:
+    properties:
+      amount:
+        description: Amount in cents, of at least 1 cent, without limit.
+        type: integer
+      beneficiary_name:
+        type: string
+      internal_reason:
+        description: InternalReason tells why the voucher is offered, never shown
+          to its recipient.
+        type: string
+      message:
+        description: Message is printed on the voucher.
+        type: string
+      recipient_email:
+        description: RecipientEmail is who the voucher is emailed to.
         type: string
     type: object
   GiftVoucherPurchasePayload:
@@ -160,6 +249,13 @@ definitions:
           voucher.
         type: string
     type: object
+  GiftVoucherRecreditPayload:
+    properties:
+      amount:
+        description: Amount in cents given back to the voucher, of at least 1 cent,
+          within the net amount of the use.
+        type: integer
+    type: object
   GiftVoucherUse:
     properties:
       amount:
@@ -176,6 +272,36 @@ definitions:
       voucher_balance:
         description: VoucherBalance is the balance in cents left on the voucher after
           the use.
+        type: integer
+    type: object
+  GiftVoucherUseDetail:
+    properties:
+      amount:
+        description: in cents
+        type: integer
+      created_at:
+        type: string
+      guide_id:
+        description: GuideID is the paying guide of the ramble when the voucher was
+          used, the guide the use is owed to.
+        type: integer
+      guide_name:
+        type: string
+      id:
+        type: integer
+      net_amount:
+        description: in cents
+        type: integer
+      ramble_date:
+        type: string
+      ramble_id:
+        type: integer
+      ramble_title:
+        type: string
+      recredited_amount:
+        description: in cents
+        type: integer
+      reservation_id:
         type: integer
     type: object
   GiftVoucherUsePayload:
@@ -1173,6 +1299,161 @@ paths:
       summary: Verify the authentication code
       tags:
       - autentication
+  /gift-vouchers:
+    get:
+      description: The gift vouchers the user collected, every one for an admin allowed
+        to manage payments, newest first, with their uses
+      parameters:
+      - description: Part of the code (whatever its case and dashes), of the email
+          of the buyer or of the recipient
+        in: query
+        name: search
+        type: string
+      - description: active, expired, exhausted or cancelled
+        in: query
+        name: status
+        type: string
+      - description: purchased or offered
+        in: query
+        name: kind
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/GiftVoucher'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrResponse'
+      summary: List the gift vouchers
+      tags:
+      - gift-vouchers
+  /gift-vouchers/{id}:
+    get:
+      description: The gift voucher, with its uses, to its collector or to an admin
+        allowed to manage payments
+      parameters:
+      - description: Gift voucher ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/GiftVoucher'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrResponse'
+      summary: Get a gift voucher
+      tags:
+      - gift-vouchers
+  /gift-vouchers/{id}/cancel:
+    post:
+      consumes:
+      - application/json
+      description: 'Cancels the gift voucher with the reason: its balance goes to
+        0 and it can no longer be used nor recredited. Its uses stay due (its collector,
+        or admin allowed to manage payments)'
+      parameters:
+      - description: Gift voucher ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Reason
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/GiftVoucherCancelPayload'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/GiftVoucher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "409":
+          description: 'reason: gift_voucher_cancelled'
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrResponse'
+      summary: Cancel a gift voucher
+      tags:
+      - gift-vouchers
+  /gift-vouchers/access:
+    get:
+      description: 'Whether the user sees and cancels gift vouchers (an admin allowed
+        to manage payments: all of them; a collector, current or former: those he
+        collected) and offers some (an admin allowed to manage payments, or the current
+        collector)'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/GiftVoucherAccess'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrResponse'
+      summary: Get the access of the user to the gift vouchers
+      tags:
+      - gift-vouchers
   /gift-vouchers/availability:
     get:
       description: Gift vouchers can be bought once a collector with online payment
@@ -1303,6 +1584,51 @@ paths:
           schema:
             $ref: '#/definitions/ErrResponse'
       summary: Look up a gift voucher
+      tags:
+      - gift-vouchers
+  /gift-vouchers/offered:
+    post:
+      consumes:
+      - application/json
+      description: Issues a gift voucher of any amount, collected by the current collector,
+        without payment, and emails it with its code and the printable voucher to
+        its recipient, as a bought one (current collector, or admin allowed to manage
+        payments)
+      parameters:
+      - description: Offered voucher
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/GiftVoucherOfferPayload'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/GiftVoucher'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "409":
+          description: 'reason: no_collector'
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrResponse'
+      summary: Offer a gift voucher
       tags:
       - gift-vouchers
   /gift-vouchers/purchases:
@@ -2279,6 +2605,67 @@ paths:
           schema:
             $ref: '#/definitions/ErrResponse'
       summary: Confirm a reservation
+      tags:
+      - reservations
+  /reservations/{id}/gift-voucher-uses/{useId}/recredit:
+    post:
+      consumes:
+      - application/json
+      description: 'For the guide of the ramble, or an admin allowed to manage payments:
+        gives back to the gift voucher all or part of the net amount of its use on
+        the reservation. The voucher must be neither expired nor cancelled, and its
+        expiry is unchanged. The reservation owes as much again. Nothing is ever recredited
+        automatically.'
+      parameters:
+      - description: Reservation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Use ID
+        in: path
+        name: useId
+        required: true
+        type: integer
+      - description: Amount
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/GiftVoucherRecreditPayload'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Reservation'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "404":
+          description: the reservation has no such use
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "409":
+          description: 'reason: recredit_exceeds_net_amount, gift_voucher_expired
+            or gift_voucher_cancelled'
+          schema:
+            $ref: '#/definitions/ErrResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/ErrResponse'
+      summary: Recredit a use of a gift voucher
       tags:
       - reservations
   /reservations/{id}/gift-vouchers:

@@ -1,0 +1,19 @@
+meta {
+  name: List Gift Vouchers
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{base_url}}/gift-vouchers?search=&status=&kind=
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  The gift vouchers the user collected (every one for an admin allowed to manage payments), newest first, with their uses. search: part of the code (whatever its case and dashes), of the email of the buyer or of the recipient; status: active, expired, exhausted or cancelled; kind: purchased or offered. 403 for a user who never collected any.
+}

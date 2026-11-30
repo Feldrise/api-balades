@@ -1,0 +1,19 @@
+meta {
+  name: Get Access
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/access
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  Whether the user sees and cancels gift vouchers (manage: an admin allowed to manage payments sees them all, a collector, current or former, those he collected) and offers some (offer: an admin allowed to manage payments, or the current collector).
+}

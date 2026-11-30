@@ -1,0 +1,28 @@
+meta {
+  name: Offer Gift Voucher
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{base_url}}/gift-vouchers/offered
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  {
+    "amount": 5000,
+    "recipient_email": "winner@example.com",
+    "beneficiary_name": "Bob",
+    "message": "Bravo !",
+    "internal_reason": "Jeu concours"
+  }
+}
+docs {
+  Current collector, or admin allowed to manage payments: issues a voucher of any amount in cents, without payment, collected by the current collector, and emails it with its code and the printable PDF to its recipient. The internal reason is never shown to the recipient. 409 `no_collector` when none is designated.
+}

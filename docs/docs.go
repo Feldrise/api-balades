@@ -1510,7 +1510,7 @@ const docTemplate = `{
         },
         "/guides/{id}/payment-config": {
             "put": {
-                "description": "Update payment configuration for a guide including Stripe credentials",
+                "description": "Update payment configuration for a guide including Stripe credentials (configure:guide-payments or manage:payments, or the guide herself with configure:guide-payments:self)",
                 "consumes": [
                     "application/json"
                 ],
@@ -1555,6 +1555,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }

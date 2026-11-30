@@ -8,8 +8,10 @@ require (
 	github.com/go-chi/chi v1.5.5
 	github.com/go-chi/render v1.0.3
 	github.com/golang-jwt/jwt v3.2.2+incompatible
+	github.com/ledongthuc/pdf v0.0.0-20250510234604-a6dfec7e9de4
 	github.com/mitchellh/mapstructure v1.5.0
 	github.com/rs/cors v1.11.1
+	github.com/signintech/gopdf v0.38.7
 	github.com/spf13/viper v1.20.1
 	github.com/stripe/stripe-go/v83 v83.0.1
 	github.com/swaggo/http-swagger v1.3.4
@@ -37,13 +39,11 @@ require (
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/josharian/intern v1.0.0 // indirect
-	github.com/ledongthuc/pdf v0.0.0-20250510234604-a6dfec7e9de4 // indirect
 	github.com/mailru/easyjson v0.7.6 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.3 // indirect
 	github.com/phpdave11/gofpdi v1.0.14-0.20211212211723-1f10f9844311 // indirect
 	github.com/pkg/errors v0.8.1 // indirect
 	github.com/sagikazarmark/locafero v0.7.0 // indirect
-	github.com/signintech/gopdf v0.38.7 // indirect
 	github.com/sourcegraph/conc v0.3.0 // indirect
 	github.com/spf13/afero v1.12.0 // indirect
 	github.com/spf13/cast v1.7.1 // indirect

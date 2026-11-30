@@ -29,12 +29,18 @@ func (config *Config) Routes() *chi.Mux {
 		r.Put("/collector", config.SetCollector)
 	})
 
-	// For the collectors, current or former, and the admins allowed to manage payments.
+	// For the collectors, current or former, and the admins allowed to manage
+	// payments; what a guide is owed, for every guide.
 	router.Group(func(r chi.Router) {
 		r.Use(authentication.RequireAuthentication())
 		r.Get("/access", config.GetAccess)
 		r.Get("/", config.List)
 		r.Post("/offered", config.Offer)
+		r.Get("/debts", config.GetDebts)
+		r.Get("/owed", config.GetOwed)
+		r.Get("/payouts", config.ListPayouts)
+		r.Post("/payouts", config.PayOut)
+		r.Post("/payouts/{id}/cancel", config.CancelPayout)
 		r.Get("/{id}", config.Get)
 		r.Post("/{id}/cancel", config.Cancel)
 	})

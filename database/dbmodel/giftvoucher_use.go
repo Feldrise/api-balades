@@ -25,6 +25,27 @@ type GiftVoucherUse struct {
 	Amount int64 `gorm:"not null;check:chk_gift_voucher_uses_amount,amount > 0"` // in cents
 	// RecreditedAmount is the part of the amount given back to the voucher so far.
 	RecreditedAmount int64 `gorm:"not null;default:0"`
+	// Recredits are the parts of the amount given back to the voucher, each
+	// dated and settled apart from the use once the use is.
+	Recredits []GiftVoucherRecredit `gorm:"foreignKey:GiftVoucherUseID"`
+
+	// PayoutID is the payout that settles the use, nil while it is due.
+	PayoutID *uint `gorm:"index"`
+}
+
+// GiftVoucherRecredit is a part of a use of a gift voucher given back to the
+// voucher. Recredited while its use is due, it lowers what the use is owed and
+// is settled with it. Recredited once its use is settled, it is owed back to
+// the collector, until a later payout settles it.
+type GiftVoucherRecredit struct {
+	gorm.Model
+
+	GiftVoucherUseID uint           `gorm:"not null;index"`
+	GiftVoucherUse   GiftVoucherUse `gorm:"foreignKey:GiftVoucherUseID"`
+	Amount           int64          `gorm:"not null;check:chk_gift_voucher_recredits_amount,amount > 0"` // in cents
+
+	// PayoutID is the payout that settles the recredit, nil while it is not.
+	PayoutID *uint `gorm:"index"`
 }
 
 // NetAmount returns the amount in cents of the use kept: its amount minus what
@@ -92,7 +113,7 @@ func (r *paymentRepository) RecordGiftVoucherUse(use *GiftVoucherUse) error {
 	if taken.RowsAffected == 0 {
 		return ErrGiftVoucherBalanceTooLow
 	}
-	return r.db.Omit("GiftVoucher", "Guide").Create(use).Error
+	return r.db.Omit("GiftVoucher", "Guide", "Recredits").Create(use).Error
 }
 
 // ErrRecreditExceedsNetAmount tells that the net amount of the use no longer
@@ -126,6 +147,9 @@ func (r *paymentRepository) RecreditGiftVoucherUse(use *GiftVoucherUse, amount i
 	}
 	if recredited.RowsAffected == 0 {
 		return ErrRecreditExceedsNetAmount
+	}
+	if err := r.db.Omit("GiftVoucherUse").Create(&GiftVoucherRecredit{GiftVoucherUseID: use.ID, Amount: amount}).Error; err != nil {
+		return err
 	}
 	return r.db.Model(&GiftVoucher{}).
 		Where("id = ?", use.GiftVoucherID).

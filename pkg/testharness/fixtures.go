@@ -71,6 +71,9 @@ type RambleOptions struct {
 	// Stripe credentials (see PaymentGuidePublicKey).
 	PaymentEnabled  bool
 	PaymentRequired bool
+	// PaymentGuide, when not nil, is the paying guide of the ramble with
+	// online payment, instead of a new one.
+	PaymentGuide *dbmodel.Guide
 }
 
 // CreateRamble inserts a ramble, published by default.
@@ -104,7 +107,10 @@ func (h *Harness) CreateRamble(options RambleOptions) *dbmodel.Ramble {
 		ramble.Prices = append(ramble.Prices, dbmodel.RamblePrice{Label: price.Label, Amount: price.Amount})
 	}
 
-	if options.PaymentEnabled {
+	if options.PaymentGuide != nil {
+		ramble.PaymentEnabled = true
+		ramble.PaymentGuideID = &options.PaymentGuide.ID
+	} else if options.PaymentEnabled {
 		guide := h.createPayingGuide()
 		ramble.PaymentGuideID = &guide.ID
 	}
@@ -485,4 +491,57 @@ func (h *Harness) OfferGiftVoucher(collector *dbmodel.Guide, amount int64) strin
 	}
 	response.JSON(h.t, &offered)
 	return offered.Code
+}
+
+// PayWithGiftVoucher books a place at the first price of the ramble, which
+// must be open to confirmation (within 3 days), for a new booker, who
+// confirms it then pays it with the gift voucher of the code, as the booker
+// does through the API. It returns the reservation and the use of the voucher.
+func (h *Harness) PayWithGiftVoucher(ramble *dbmodel.Ramble, code string) (reservationID uint, useID uint) {
+	h.t.Helper()
+
+	booker := fmt.Sprintf("booker-%d@example.com", time.Now().UnixNano())
+	response := h.Do(http.MethodPost, "/reservations", map[string]any{
+		"ramble_id":     ramble.ID,
+		"contact_email": booker,
+		"participants": []map[string]any{
+			{"first_name": "Personne", "last_name": "Dupont", "price_label": ramble.Prices[0].Label},
+		},
+	}, "")
+	if response.Code != http.StatusCreated {
+		h.t.Fatalf("reserving to pay with a gift voucher: expected 201, got %d: %s", response.Code, response.Body)
+	}
+	var created struct {
+		ID uint `json:"id"`
+	}
+	response.JSON(h.t, &created)
+
+	token := h.Login(booker)
+	if response := h.Do(http.MethodPut, fmt.Sprintf("/reservations/%d/confirm", created.ID), nil, token); response.Code != http.StatusOK {
+		h.t.Fatalf("confirming to pay with a gift voucher: expected 200, got %d: %s", response.Code, response.Body)
+	}
+	response = h.Do(http.MethodPost, fmt.Sprintf("/reservations/%d/gift-vouchers", created.ID), map[string]any{"code": code}, token)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("paying with gift voucher %s: expected 200, got %d: %s", code, response.Code, response.Body)
+	}
+	var paid struct {
+		Uses []struct {
+			ID uint `json:"id"`
+		} `json:"gift_voucher_uses"`
+	}
+	response.JSON(h.t, &paid)
+	return created.ID, paid.Uses[len(paid.Uses)-1].ID
+}
+
+// RecreditGiftVoucherUse gives back amount cents of the use of a gift voucher
+// on the reservation to the voucher, as an admin allowed to manage payments
+// does through the API.
+func (h *Harness) RecreditGiftVoucherUse(reservationID uint, useID uint, amount int64) {
+	h.t.Helper()
+
+	admin := h.Token(h.CreateUserWithPermissions(fmt.Sprintf("recrediter-%d@example.com", time.Now().UnixNano()), "manage:payments"))
+	response := h.Do(http.MethodPost, fmt.Sprintf("/reservations/%d/gift-voucher-uses/%d/recredit", reservationID, useID), map[string]any{"amount": amount}, admin)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("recrediting use %d: expected 200, got %d: %s", useID, response.Code, response.Body)
+	}
 }

@@ -544,12 +544,17 @@ func (s *paymentService) recordRefund(paymentIntentID string, refunded int64) er
 	return s.giftVouchers.CancelForPayment(payment.ID, cancelledForRefund)
 }
 
-// recordDispute cancels the gift voucher bought by the payment of the payment
-// intent disputed. A dispute on a payment of a reservation changes nothing:
-// the guide settles it on Stripe.
+// recordDispute records that the payment of the payment intent is disputed,
+// and cancels the gift voucher it bought: a voucher is never issued for a
+// payment disputed, even when its success is received after the dispute. A
+// dispute on a payment of a reservation changes nothing more: the guide
+// settles it on Stripe.
 func (s *paymentService) recordDispute(paymentIntentID string) error {
 	if paymentIntentID == "" {
 		return errPaymentNotFound
+	}
+	if _, err := s.paymentRepo.RecordDispute(paymentIntentID, time.Now()); err != nil {
+		return fmt.Errorf("failed to update payment: %w", err)
 	}
 	payment, err := s.paymentRepo.FindByStripePaymentIntentID(paymentIntentID)
 	if err != nil {

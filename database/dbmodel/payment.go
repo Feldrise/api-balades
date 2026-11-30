@@ -74,6 +74,9 @@ type Payment struct {
 	PendingRefundAmount *int64
 	PendingRefundKey    *string
 
+	// DisputedAt is when Stripe told the payment disputed, nil while it is not.
+	DisputedAt *time.Time
+
 	// Foreign Objects
 	Guide Guide `gorm:"foreignKey:GuideID"`
 }
@@ -183,6 +186,10 @@ type PaymentRepository interface {
 	// refunded recorded never decreases. The statement waits for the payment
 	// locked by ForPayment. It reports whether a payment was changed.
 	RecordRefundedAmount(paymentIntentID string, refunded int64, at time.Time) (bool, error)
+	// RecordDispute records, in a single statement, that the payment of the
+	// Stripe payment intent is disputed, unless it is already. The statement
+	// waits for the payment locked. It reports whether a payment was changed.
+	RecordDispute(paymentIntentID string, at time.Time) (bool, error)
 	// SetPendingRefund records the refund of amount cents requested from
 	// Stripe with the idempotency key, or clears it when amount is nil.
 	SetPendingRefund(id uint, amount *int64, key *string) error
@@ -446,6 +453,16 @@ func (r *paymentRepository) RecordRefundedAmount(paymentIntentID string, refunde
 			"paid_at":       gorm.Expr("COALESCE(paid_at, ?)", at),
 			"status":        gorm.Expr("CASE WHEN ? >= amount THEN 'refunded' ELSE 'partially_refunded' END", refunded),
 		})
+	return result.RowsAffected > 0, result.Error
+}
+
+func (r *paymentRepository) RecordDispute(paymentIntentID string, at time.Time) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	result := r.db.WithContext(ctx).Model(&Payment{}).
+		Where("stripe_payment_intent_id = ? AND disputed_at IS NULL", paymentIntentID).
+		Update("disputed_at", at)
 	return result.RowsAffected > 0, result.Error
 }
 

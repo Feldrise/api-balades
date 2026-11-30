@@ -26,9 +26,9 @@ func expiryOf(issuedAt time.Time) time.Time {
 // sent, so that it is called again.
 func (s *Service) IssueForPayment(paymentID uint) error {
 	voucher, err := s.vouchers.IssueForPayment(paymentID, func(payment *dbmodel.Payment, purchase *dbmodel.GiftVoucherPurchase) (*dbmodel.GiftVoucher, error) {
-		// A payment refunded, even in part, before its success was received
-		// buys no voucher.
-		if !payment.IsCollected() || payment.RefundedAmount() > 0 {
+		// A payment refunded, even in part, or disputed, before its success
+		// was received buys no voucher.
+		if !payment.IsCollected() || payment.RefundedAmount() > 0 || payment.DisputedAt != nil {
 			return nil, nil
 		}
 		code, err := newCode()

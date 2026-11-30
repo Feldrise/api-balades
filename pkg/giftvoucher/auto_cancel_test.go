@@ -46,22 +46,33 @@ func TestABoughtVoucherIsCancelledOnceItsPaymentIsRefundedOrDisputed(t *testing.
 	}
 }
 
-func TestNoVoucherIsIssuedForAPaymentRefundedBeforeItsSuccessIsReceived(t *testing.T) {
-	h := testharness.New(t)
-	vera := h.DesignateCollector("vera@example.com")
-	if response := purchase(h, aliceBuys(5000)); response.Code != http.StatusCreated {
-		t.Fatalf("purchase: expected 201, got %d: %s", response.Code, response.Body)
-	}
-	paymentIntent := h.Stripe.PaymentIntents()[0].ID
+func TestNoVoucherIsIssuedForAPaymentRefundedOrDisputedBeforeItsSuccessIsReceived(t *testing.T) {
+	for name, event := range map[string]func(h *testharness.Harness, collector uint, paymentIntent string) *testharness.Response{
+		"refund": func(h *testharness.Harness, collector uint, paymentIntent string) *testharness.Response {
+			return h.SendStripeChargeRefunded(collector, paymentIntent, 5000, purchaseMetadata)
+		},
+		"dispute": func(h *testharness.Harness, collector uint, paymentIntent string) *testharness.Response {
+			return h.SendStripeDisputeCreated(collector, paymentIntent)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := testharness.New(t)
+			vera := h.DesignateCollector("vera@example.com")
+			if response := purchase(h, aliceBuys(5000)); response.Code != http.StatusCreated {
+				t.Fatalf("purchase: expected 201, got %d: %s", response.Code, response.Body)
+			}
+			paymentIntent := h.Stripe.PaymentIntents()[0].ID
 
-	if response := h.SendStripeChargeRefunded(vera.ID, paymentIntent, 5000, purchaseMetadata); response.Code != http.StatusOK {
-		t.Fatalf("refund: expected 200, got %d: %s", response.Code, response.Body)
-	}
-	if response := h.SendStripeWebhook(vera.ID, "payment_intent.succeeded", paymentIntent); response.Code != http.StatusOK {
-		t.Fatalf("late success: expected 200, got %d: %s", response.Code, response.Body)
-	}
-	if sent := h.Emails.SentWithTemplate("gift_voucher"); len(sent) != 0 {
-		t.Errorf("expected no voucher issued, got %d emailed", len(sent))
+			if response := event(h, vera.ID, paymentIntent); response.Code != http.StatusOK {
+				t.Fatalf("%s: expected 200, got %d: %s", name, response.Code, response.Body)
+			}
+			if response := h.SendStripeWebhook(vera.ID, "payment_intent.succeeded", paymentIntent); response.Code != http.StatusOK {
+				t.Fatalf("late success: expected 200, got %d: %s", response.Code, response.Body)
+			}
+			if sent := h.Emails.SentWithTemplate("gift_voucher"); len(sent) != 0 {
+				t.Errorf("expected no voucher issued, got %d emailed", len(sent))
+			}
+		})
 	}
 }
 

@@ -22,6 +22,7 @@ var (
 const (
 	pageMargin = 56.0
 	pageWidth  = 595.28 // A4
+	pageHeight = 841.89 // A4
 	textWidth  = pageWidth - 2*pageMargin
 )
 
@@ -104,7 +105,7 @@ var (
 	green = color{0, 109, 65}
 )
 
-// pdfWriter writes lines down the page, keeping the first error.
+// pdfWriter writes lines down the pages, keeping the first error.
 type pdfWriter struct {
 	pdf *gopdf.GoPdf
 	y   float64
@@ -146,9 +147,15 @@ func (w *pdfWriter) paragraph(family string, size float64, c color, text string)
 	w.space(4)
 }
 
+// line writes the text on the next line, on a new page when the line does
+// not fit at the bottom of the page.
 func (w *pdfWriter) line(size float64, text string) {
 	if w.err != nil {
 		return
+	}
+	if w.y+size*1.4 > pageHeight-pageMargin {
+		w.pdf.AddPage()
+		w.y = pageMargin
 	}
 	w.pdf.SetXY(pageMargin, w.y)
 	w.err = w.pdf.Cell(&gopdf.Rect{W: textWidth, H: size * 1.3}, text)

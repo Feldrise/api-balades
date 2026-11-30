@@ -175,3 +175,50 @@ func TestTheFreeTextOfTheBuyerIsNeverRenderedAsHTML(t *testing.T) {
 		t.Errorf("expected the message shown escaped, got %s", body)
 	}
 }
+
+// pdfTextOutOfPage returns the texts of the PDF written, even in part, off
+// their A4 page.
+func pdfTextOutOfPage(t *testing.T, content []byte) []string {
+	t.Helper()
+
+	const pageWidth, pageHeight = 595.28, 841.89
+	reader, err := pdf.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatalf("reading the PDF: %v", err)
+	}
+	var outside []string
+	for i := 1; i <= reader.NumPage(); i++ {
+		for _, text := range reader.Page(i).Content().Text {
+			if text.Y < 0 || text.Y+text.FontSize > pageHeight || text.X < 0 || text.X+text.W > pageWidth {
+				outside = append(outside, text.S)
+			}
+		}
+	}
+	return outside
+}
+
+func TestTheWholePrintableVoucherIsPrintedWhateverTheLinesOfItsMessage(t *testing.T) {
+	h := testharness.New(t)
+	collector := designateCollector(t, h, "vera@example.com")
+	buy(t, h, collector, purchasePayload{
+		BuyerName:  "Alice Martin",
+		BuyerEmail: "alice@example.com",
+		Amount:     5000,
+		Message:    strings.Repeat("Bon\n", 99) + "Bon",
+	})
+
+	sent := h.Emails.SentWithTemplate("gift_voucher")
+	if len(sent) != 1 || len(sent[0].Attachments) != 1 {
+		t.Fatalf("expected the voucher emailed with its PDF, got %+v", sent)
+	}
+	content := sent[0].Attachments[0].Content
+	if outside := pdfTextOutOfPage(t, content); len(outside) != 0 {
+		t.Errorf("expected every text printed on a page, got %d off the page: %q", len(outside), outside)
+	}
+	text := pdfText(t, content)
+	for _, expected := range []string{codePattern.FindString(sent[0].Body), "Valable jusqu'au", "Comment utiliser ce bon ?", "Consultez le solde du bon"} {
+		if !strings.Contains(text, expected) {
+			t.Errorf("expected %q on the printable voucher, got %q", expected, text)
+		}
+	}
+}

@@ -90,13 +90,8 @@ func shrinkStoredImage(directory string, filename string, maxWidth int) (string,
 		return filename, nil
 	}
 
-	shrunk, err := images.Shrink(data, maxWidth)
+	jpegFilename, err := images.WriteShrunk(data, maxWidth, directory, strings.TrimSuffix(filename, filepath.Ext(filename)))
 	if err != nil {
-		return filename, err
-	}
-
-	jpegFilename := strings.TrimSuffix(filename, filepath.Ext(filename)) + ".jpg"
-	if err := os.WriteFile(filepath.Join(directory, jpegFilename), shrunk, 0644); err != nil {
 		return filename, err
 	}
 	return jpegFilename, nil

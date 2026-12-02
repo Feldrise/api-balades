@@ -12,6 +12,7 @@ import (
 	"feldrise.com/balade/helper"
 	"feldrise.com/balade/pkg/authentication"
 	"feldrise.com/balade/pkg/errors"
+	"feldrise.com/balade/pkg/images"
 	"feldrise.com/balade/pkg/model"
 	"feldrise.com/balade/pkg/reservation"
 	"feldrise.com/balade/pkg/notifications/email"
@@ -270,7 +271,7 @@ func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
 	// Handle cover image upload if provided
 	if payload.CoverImageBase64 != nil && *payload.CoverImageBase64 != "" {
 		rambleID := fmt.Sprintf("%d", dbRamble.ID)
-		filename, err := helper.SaveBase64Image(*payload.CoverImageBase64, config.Constants.DataPath, "ramble", rambleID)
+		filename, err := helper.SaveBase64Image(*payload.CoverImageBase64, config.Constants.DataPath, "ramble", rambleID, images.CoverMaxWidth)
 		if err != nil {
 			render.Render(w, r, errors.ErrInvalidRequest(fmt.Errorf("failed to save cover image: %w", err)))
 			return
@@ -397,7 +398,7 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 
 	if coverImageBase64 != "" {
 		rambleID := fmt.Sprintf("%d", dbRamble.ID)
-		filename, err := helper.SaveBase64Image(coverImageBase64, config.Constants.DataPath, "ramble", rambleID)
+		filename, err := helper.SaveBase64Image(coverImageBase64, config.Constants.DataPath, "ramble", rambleID, images.CoverMaxWidth)
 		if err != nil {
 			render.Render(w, r, errors.ErrInvalidRequest(fmt.Errorf("failed to save cover image: %w", err)))
 			return

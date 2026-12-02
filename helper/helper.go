@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode"
 
+	"feldrise.com/balade/pkg/images"
 	"github.com/mitchellh/mapstructure"
 	"golang.org/x/text/runes"
 	"golang.org/x/text/unicode/norm"
@@ -166,48 +167,36 @@ func GenerateRandomString(length int) string {
 	return string(result)
 }
 
-// SaveBase64Image saves a base64 encoded image to disk
+// SaveBase64Image saves a base64 encoded image to disk as a JPEG of at most
+// maxWidth pixels wide (see images.Shrink).
 // Returns the filename (without path) on success, or error on failure
-func SaveBase64Image(base64Data, basePath, entityType, entityID string) (string, error) {
-	// Parse the base64 data to determine file type
-	var imageData []byte
-	var fileExtension string
-	var err error
+func SaveBase64Image(base64Data, basePath, entityType, entityID string, maxWidth int) (string, error) {
+	encoded := base64Data
 
 	// Check if the base64 data has a data URL prefix (e.g., "data:image/png;base64,")
 	if strings.HasPrefix(base64Data, "data:") {
-		// Extract the MIME type and base64 data
 		parts := strings.Split(base64Data, ",")
 		if len(parts) != 2 {
 			return "", fmt.Errorf("invalid base64 data format")
 		}
 
-		// Determine file extension from MIME type
 		mimeType := parts[0]
-		if strings.Contains(mimeType, "image/jpeg") || strings.Contains(mimeType, "image/jpg") {
-			fileExtension = ".jpg"
-		} else if strings.Contains(mimeType, "image/png") {
-			fileExtension = ".png"
-		} else if strings.Contains(mimeType, "image/gif") {
-			fileExtension = ".gif"
-		} else if strings.Contains(mimeType, "image/webp") {
-			fileExtension = ".webp"
-		} else {
+		if !strings.Contains(mimeType, "image/jpeg") && !strings.Contains(mimeType, "image/jpg") &&
+			!strings.Contains(mimeType, "image/png") && !strings.Contains(mimeType, "image/gif") &&
+			!strings.Contains(mimeType, "image/webp") {
 			return "", fmt.Errorf("unsupported image type")
 		}
+		encoded = parts[1]
+	}
 
-		// Decode the base64 data
-		imageData, err = base64.StdEncoding.DecodeString(parts[1])
-		if err != nil {
-			return "", fmt.Errorf("failed to decode base64 data: %v", err)
-		}
-	} else {
-		// Assume it's plain base64 without prefix, default to .jpg
-		fileExtension = ".jpg"
-		imageData, err = base64.StdEncoding.DecodeString(base64Data)
-		if err != nil {
-			return "", fmt.Errorf("failed to decode base64 data: %v", err)
-		}
+	imageData, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", fmt.Errorf("failed to decode base64 data: %v", err)
+	}
+
+	imageData, err = images.Shrink(imageData, maxWidth)
+	if err != nil {
+		return "", err
 	}
 
 	// Create the directory structure
@@ -217,13 +206,8 @@ func SaveBase64Image(base64Data, basePath, entityType, entityID string) (string,
 		return "", fmt.Errorf("failed to create upload directory: %v", err)
 	}
 
-	// Generate the filename
-	filename := entityID + fileExtension
-	filePath := filepath.Join(uploadDir, filename)
-
-	// Write the file
-	err = os.WriteFile(filePath, imageData, 0644)
-	if err != nil {
+	filename := entityID + ".jpg"
+	if err := os.WriteFile(filepath.Join(uploadDir, filename), imageData, 0644); err != nil {
 		return "", fmt.Errorf("failed to write image file: %v", err)
 	}
 

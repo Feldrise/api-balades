@@ -46,7 +46,43 @@ func New(configuration *config.Config) *chi.Mux {
 	})
 
 	fs := http.FileServer(http.Dir(configuration.Constants.DataPath + "/uploads"))
-	router.Handle("/uploads/*", http.StripPrefix("/uploads/", fs))
+	router.With(cacheFor(uploadsCacheControl)).Handle("/uploads/*", http.StripPrefix("/uploads/", fs))
 
 	return router
+}
+
+// uploadsCacheControl lets clients keep an uploaded file for a day. The file
+// names stay the same from one upload to the next, hence a short cache rather
+// than immutable; the file server still revalidates with Last-Modified.
+const uploadsCacheControl = "public, max-age=86400"
+
+// cacheFor sets cacheControl on the successful responses only, so that a file
+// missing for now is not remembered as missing.
+func cacheFor(cacheControl string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(&cachingWriter{ResponseWriter: w, cacheControl: cacheControl}, r)
+		})
+	}
+}
+
+type cachingWriter struct {
+	http.ResponseWriter
+	cacheControl string
+	wroteHeader  bool
+}
+
+func (w *cachingWriter) WriteHeader(code int) {
+	if !w.wroteHeader && code < http.StatusBadRequest {
+		w.Header().Set("Cache-Control", w.cacheControl)
+	}
+	w.wroteHeader = true
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *cachingWriter) Write(data []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(data)
 }

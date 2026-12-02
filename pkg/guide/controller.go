@@ -10,6 +10,7 @@ import (
 	"feldrise.com/balade/helper"
 	"feldrise.com/balade/pkg/authentication"
 	"feldrise.com/balade/pkg/errors"
+	"feldrise.com/balade/pkg/images"
 	"feldrise.com/balade/pkg/model"
 	"feldrise.com/balade/pkg/security"
 	"github.com/go-chi/chi"
@@ -148,7 +149,7 @@ func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
 	// Handle avatar upload if provided
 	if payload.AvatarBase64 != nil && *payload.AvatarBase64 != "" {
 		guideID := fmt.Sprintf("%d", dbGuide.ID)
-		filename, err := helper.SaveBase64Image(*payload.AvatarBase64, config.Constants.DataPath, "guide", guideID)
+		filename, err := helper.SaveBase64Image(*payload.AvatarBase64, config.Constants.DataPath, "guide", guideID, images.AvatarMaxWidth)
 		if err != nil {
 			render.Render(w, r, errors.ErrInvalidRequest(fmt.Errorf("failed to save avatar: %w", err)))
 			return
@@ -237,7 +238,7 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 
 	if avatarBase64 != "" {
 		guideID := fmt.Sprintf("%d", dbGuide.ID)
-		filename, err := helper.SaveBase64Image(avatarBase64, config.Constants.DataPath, "guide", guideID)
+		filename, err := helper.SaveBase64Image(avatarBase64, config.Constants.DataPath, "guide", guideID, images.AvatarMaxWidth)
 		if err != nil {
 			render.Render(w, r, errors.ErrInvalidRequest(fmt.Errorf("failed to save avatar: %w", err)))
 			return
@@ -630,7 +631,7 @@ func (config *Config) updateGuideFromRequest(w http.ResponseWriter, r *http.Requ
 
 	if avatarBase64 != "" {
 		guideID := fmt.Sprintf("%d", dbGuide.ID)
-		filename, err := helper.SaveBase64Image(avatarBase64, config.Constants.DataPath, "guide", guideID)
+		filename, err := helper.SaveBase64Image(avatarBase64, config.Constants.DataPath, "guide", guideID, images.AvatarMaxWidth)
 		if err != nil {
 			render.Render(w, r, errors.ErrInvalidRequest(fmt.Errorf("failed to save avatar: %w", err)))
 			return

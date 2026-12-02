@@ -194,24 +194,8 @@ func SaveBase64Image(base64Data, basePath, entityType, entityID string, maxWidth
 		return "", fmt.Errorf("failed to decode base64 data: %v", err)
 	}
 
-	imageData, err = images.Shrink(imageData, maxWidth)
-	if err != nil {
-		return "", err
-	}
-
-	// Create the directory structure
 	uploadDir := filepath.Join(basePath, "uploads", entityType, entityID)
-	err = os.MkdirAll(uploadDir, os.ModePerm)
-	if err != nil {
-		return "", fmt.Errorf("failed to create upload directory: %v", err)
-	}
-
-	filename := entityID + ".jpg"
-	if err := os.WriteFile(filepath.Join(uploadDir, filename), imageData, 0644); err != nil {
-		return "", fmt.Errorf("failed to write image file: %v", err)
-	}
-
-	return filename, nil
+	return images.WriteShrunk(imageData, maxWidth, uploadDir, entityID)
 }
 
 // SaveBase64Document saves a base64 encoded document to disk

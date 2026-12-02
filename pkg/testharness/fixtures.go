@@ -64,7 +64,7 @@ type Price struct {
 type RambleOptions struct {
 	Title string
 	// Zone defaults to broceliande, the zone of the ramble's location.
-	Zone string
+	Zone model.Zone
 	// Date defaults to 10 days after the clock's current time.
 	Date            *time.Time
 	MaxParticipants *int

@@ -10,6 +10,8 @@ import (
 	_ "image/gif" // Decodes the GIF images.
 	"image/jpeg"
 	_ "image/png" // Decodes the PNG images.
+	"os"
+	"path/filepath"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // Decodes the WebP images.
@@ -58,4 +60,23 @@ func Width(data []byte) (int, error) {
 		return 0, fmt.Errorf("decoding image header: %w", err)
 	}
 	return config.Width, nil
+}
+
+// WriteShrunk shrinks an image as Shrink does and writes it in directory, which
+// it creates if missing, as name followed by ".jpg". It returns the file name.
+func WriteShrunk(data []byte, maxWidth int, directory string, name string) (string, error) {
+	shrunk, err := Shrink(data, maxWidth)
+	if err != nil {
+		return "", err
+	}
+
+	if err := os.MkdirAll(directory, os.ModePerm); err != nil {
+		return "", fmt.Errorf("failed to create upload directory: %v", err)
+	}
+
+	filename := name + ".jpg"
+	if err := os.WriteFile(filepath.Join(directory, filename), shrunk, 0644); err != nil {
+		return "", fmt.Errorf("failed to write image file: %v", err)
+	}
+	return filename, nil
 }

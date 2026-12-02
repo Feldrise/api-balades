@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"time"
 
@@ -168,6 +169,10 @@ func New() (*Config, error) {
 	}
 
 	database.Migrate(databaseSession)
+
+	if err := database.ShrinkStoredImages(databaseSession, constants.DataPath); err != nil {
+		log.Printf("Error shrinking the stored images: %s", err)
+	}
 
 	services := Services{
 		EmailService: email.NewEmailService(

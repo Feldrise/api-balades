@@ -144,3 +144,9 @@ func TestAGuideAvatarIsStoredAsAJPEGOfAtMost400PixelsWide(t *testing.T) {
 		t.Errorf("expected an avatar of 400×200, got %d×%d", bounds.Dx(), bounds.Dy())
 	}
 }
+
+// imageWidth is the width of an encoded PNG or JPEG image.
+func imageWidth(data []byte) (int, error) {
+	config, _, err := image.DecodeConfig(bytes.NewReader(data))
+	return config.Width, err
+}

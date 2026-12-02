@@ -253,6 +253,16 @@ func (h *Harness) MigrateAtStartup() {
 	database.Migrate(h.DB)
 }
 
+// ShrinkStoredImagesAtStartup runs the shrinking of the stored images the API
+// runs when it starts.
+func (h *Harness) ShrinkStoredImagesAtStartup() {
+	h.t.Helper()
+
+	if err := database.ShrinkStoredImages(h.DB, h.Config.Constants.DataPath); err != nil {
+		h.t.Fatalf("shrinking stored images: %v", err)
+	}
+}
+
 // PayReservation records a succeeded payment of amount cents for the reservation,
 // as if the booker had paid it.
 func (h *Harness) PayReservation(reservationID uint, amount int64) *dbmodel.Payment {

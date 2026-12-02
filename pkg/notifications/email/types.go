@@ -45,7 +45,8 @@ type EventConfirmationRequestData struct {
 	Date                 string
 	Location             string
 	ConfirmationDeadline string
-	ReservationURL       string
+	// ConfirmationURL is the page of the app where the booker confirms the reservation.
+	ConfirmationURL string
 	// HasMissingPrices tells that a participant's price is unknown, so that it
 	// must be specified before confirming.
 	HasMissingPrices bool

@@ -79,10 +79,10 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 		BuyerName:       valueOf(voucher.BuyerName),
 		BeneficiaryName: printable.BeneficiaryName,
 		Message:         printable.Message,
-		Amount:          printable.Amount,
+		Amount:          email.FormatCents(voucher.InitialAmount),
 		Code:            printable.Code,
 		ExpiresAt:       email.FormatDay(voucher.ExpiresAt),
-		BalanceURL:      printable.BalanceURL,
+		BalanceURL:      balanceURL(s.applicationURL),
 	}
 	attachment := email.Attachment{
 		Name:        "bon-cadeau-balade-ecologique.pdf",

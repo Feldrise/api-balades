@@ -3776,6 +3776,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "beneficiary_name": {
+                    "description": "BeneficiaryName is printed on the voucher, up to 60 characters.",
                     "type": "string"
                 },
                 "internal_reason": {
@@ -3783,7 +3784,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "message": {
-                    "description": "Message is printed on the voucher.",
+                    "description": "Message is printed on the voucher, up to 300 characters.",
                     "type": "string"
                 },
                 "recipient_email": {
@@ -3897,16 +3898,18 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "beneficiary_name": {
+                    "description": "BeneficiaryName is printed on the voucher, up to 60 characters.",
                     "type": "string"
                 },
                 "buyer_email": {
                     "type": "string"
                 },
                 "buyer_name": {
+                    "description": "BuyerName is printed on the voucher, up to 60 characters.",
                     "type": "string"
                 },
                 "message": {
-                    "description": "Message is the personal message of the buyer, printed on the voucher.",
+                    "description": "Message is the personal message of the buyer, printed on the voucher, up to 300 characters.",
                     "type": "string"
                 }
             }

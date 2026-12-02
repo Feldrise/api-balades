@@ -288,13 +288,14 @@ definitions:
         description: Amount in cents, of at least 1 cent, without limit.
         type: integer
       beneficiary_name:
+        description: BeneficiaryName is printed on the voucher, up to 60 characters.
         type: string
       internal_reason:
         description: InternalReason tells why the voucher is offered, never shown
           to its recipient.
         type: string
       message:
-        description: Message is printed on the voucher.
+        description: Message is printed on the voucher, up to 300 characters.
         type: string
       recipient_email:
         description: RecipientEmail is who the voucher is emailed to.
@@ -379,14 +380,16 @@ definitions:
         description: 'Amount in cents: a whole number of euros from 10 € to 300 €.'
         type: integer
       beneficiary_name:
+        description: BeneficiaryName is printed on the voucher, up to 60 characters.
         type: string
       buyer_email:
         type: string
       buyer_name:
+        description: BuyerName is printed on the voucher, up to 60 characters.
         type: string
       message:
         description: Message is the personal message of the buyer, printed on the
-          voucher.
+          voucher, up to 300 characters.
         type: string
     type: object
   GiftVoucherRecreditPayload:

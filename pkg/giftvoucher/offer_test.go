@@ -102,7 +102,7 @@ func TestTheCollectorOffersAVoucherOfAnyAmountEmailedToItsRecipientAsABoughtOne(
 		t.Fatalf("expected the printable voucher attached, got %d attachments", len(sent[0].Attachments))
 	}
 	text := pdfText(t, sent[0].Attachments[0].Content)
-	for _, expected := range []string{code, "450,00 €", "Bob", "Bravo pour le jeu concours !"} {
+	for _, expected := range []string{code, "450 €", "OFFERT !", "Pour Bob, offert par Balade EcoLogique", "Bravo pour le jeu concours !"} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("expected %q on the printable voucher, got %q", expected, text)
 		}
@@ -166,5 +166,24 @@ func TestAnOfferedVoucherHasAnAmountAndAValidRecipientEmail(t *testing.T) {
 	}
 	if sent := h.Emails.SentWithTemplate("gift_voucher"); len(sent) != 0 {
 		t.Errorf("expected no voucher offered, got %d emailed", len(sent))
+	}
+}
+
+func TestTheTextsPrintedOnAnOfferedVoucherAreLimitedToFitItsPage(t *testing.T) {
+	h := testharness.New(t)
+	token := collectorToken(h, h.DesignateCollector("vera@example.com"))
+
+	longest := offerPayload{Amount: 2000, RecipientEmail: "winner@example.com", BeneficiaryName: strings.Repeat("é", 60), Message: strings.Repeat("é", 300)}
+	if response := offer(h, longest, token); response.Code != http.StatusCreated {
+		t.Fatalf("texts at their limit: expected 201, got %d: %s", response.Code, response.Body)
+	}
+
+	for name, tooLong := range map[string]offerPayload{
+		"beneficiary name": {Amount: 2000, RecipientEmail: "winner@example.com", BeneficiaryName: strings.Repeat("é", 61)},
+		"message":          {Amount: 2000, RecipientEmail: "winner@example.com", Message: strings.Repeat("é", 301)},
+	} {
+		if response := offer(h, tooLong, token); response.Code != http.StatusBadRequest {
+			t.Errorf("%s too long: expected 400, got %d: %s", name, response.Code, response.Body)
+		}
 	}
 }

@@ -20,19 +20,22 @@ type GiftVoucherAvailability struct {
 	Available bool `json:"available"`
 } // @name GiftVoucherAvailability
 
-// Limits of the free text of a purchase, in characters.
+// Limits of the free text printed on a voucher, in characters, for the
+// voucher to fit its single page.
 const (
-	giftVoucherNameMaxLength    = 100
-	giftVoucherMessageMaxLength = 500
+	giftVoucherNameMaxLength    = 60
+	giftVoucherMessageMaxLength = 300
 )
 
 type GiftVoucherPurchasePayload struct {
+	// BuyerName is printed on the voucher, up to 60 characters.
 	BuyerName  string `json:"buyer_name"`
 	BuyerEmail string `json:"buyer_email"`
 	// Amount in cents: a whole number of euros from 10 € to 300 €.
-	Amount          int64   `json:"amount"`
+	Amount int64 `json:"amount"`
+	// BeneficiaryName is printed on the voucher, up to 60 characters.
 	BeneficiaryName *string `json:"beneficiary_name,omitempty"`
-	// Message is the personal message of the buyer, printed on the voucher.
+	// Message is the personal message of the buyer, printed on the voucher, up to 300 characters.
 	Message *string `json:"message,omitempty"`
 } // @name GiftVoucherPurchasePayload
 
@@ -139,9 +142,10 @@ type GiftVoucherOfferPayload struct {
 	// Amount in cents, of at least 1 cent, without limit.
 	Amount int64 `json:"amount"`
 	// RecipientEmail is who the voucher is emailed to.
-	RecipientEmail  string  `json:"recipient_email"`
+	RecipientEmail string `json:"recipient_email"`
+	// BeneficiaryName is printed on the voucher, up to 60 characters.
 	BeneficiaryName *string `json:"beneficiary_name,omitempty"`
-	// Message is printed on the voucher.
+	// Message is printed on the voucher, up to 300 characters.
 	Message *string `json:"message,omitempty"`
 	// InternalReason tells why the voucher is offered, never shown to its recipient.
 	InternalReason *string `json:"internal_reason,omitempty"`

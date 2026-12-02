@@ -2,6 +2,7 @@ package giftvoucher_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"feldrise.com/balade/pkg/testharness"
@@ -151,6 +152,31 @@ func TestTheBuyerGivesTheirNameAndAValidEmail(t *testing.T) {
 	} {
 		if response := purchase(h, payload); response.Code != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %d: %s", name, response.Code, response.Body)
+		}
+	}
+}
+
+func TestTheTextsPrintedOnABoughtVoucherAreLimitedToFitItsPage(t *testing.T) {
+	h := testharness.New(t)
+	designateCollector(t, h, "vera@example.com")
+
+	longest := aliceBuys(5000)
+	longest.BuyerName = strings.Repeat("é", 60)
+	longest.BeneficiaryName = strings.Repeat("é", 60)
+	longest.Message = strings.Repeat("é", 300)
+	if response := purchase(h, longest); response.Code != http.StatusCreated {
+		t.Fatalf("texts at their limit: expected 201, got %d: %s", response.Code, response.Body)
+	}
+
+	for name, tooLong := range map[string]func(*purchasePayload){
+		"buyer name":       func(p *purchasePayload) { p.BuyerName = strings.Repeat("é", 61) },
+		"beneficiary name": func(p *purchasePayload) { p.BeneficiaryName = strings.Repeat("é", 61) },
+		"message":          func(p *purchasePayload) { p.Message = strings.Repeat("é", 301) },
+	} {
+		payload := aliceBuys(5000)
+		tooLong(&payload)
+		if response := purchase(h, payload); response.Code != http.StatusBadRequest {
+			t.Errorf("%s too long: expected 400, got %d: %s", name, response.Code, response.Body)
 		}
 	}
 }

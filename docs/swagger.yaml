@@ -795,6 +795,11 @@ definitions:
         type: string
       updated_at:
         type: string
+      zone:
+        enum:
+        - rennes
+        - broceliande
+        type: string
     type: object
   RambleCancelPayload:
     properties:
@@ -858,11 +863,17 @@ definitions:
         type: string
       type:
         type: string
+      zone:
+        enum:
+        - rennes
+        - broceliande
+        type: string
     required:
     - difficulty
     - prices
     - title
     - type
+    - zone
     type: object
   RambleDuplicatePayload:
     properties:
@@ -2513,6 +2524,13 @@ paths:
         in: query
         name: difficulty
         type: string
+      - description: Filter by zone
+        enum:
+        - rennes
+        - broceliande
+        in: query
+        name: zone
+        type: string
       - description: Filter by location (partial match)
         in: query
         name: location
@@ -2650,7 +2668,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Update an existing ramble with the provided data
+      description: Update an existing ramble with the provided data. The zone (rennes
+        or broceliande) is required.
       operationId: update-ramble
       parameters:
       - description: Ramble ID

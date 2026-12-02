@@ -50,7 +50,7 @@ func normalizePlace(place string) string {
 
 // zoneOfPlaces is the zone deduced from the places of a ramble: Brocéliande
 // when one names a place of the forest, Rennes otherwise.
-func zoneOfPlaces(places ...*string) string {
+func zoneOfPlaces(places ...*string) model.Zone {
 	for _, place := range places {
 		if place == nil {
 			continue

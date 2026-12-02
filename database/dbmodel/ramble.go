@@ -29,7 +29,7 @@ type Ramble struct {
 	Type                   string `gorm:"not null;default:'Découverte générale'"`
 	Date                   *time.Time
 	Location               *string
-	Zone                   string `gorm:"not null;default:''"` // One of model.Zones, empty before the zones migration
+	Zone                   model.Zone `gorm:"not null;default:''"` // One of model.Zones, empty before the zones migration
 	MeetingPoint           *string
 	MeetingLatitude        *float64
 	MeetingLongitude       *float64

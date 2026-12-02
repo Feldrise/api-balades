@@ -14,8 +14,8 @@ import (
 	"feldrise.com/balade/pkg/errors"
 	"feldrise.com/balade/pkg/images"
 	"feldrise.com/balade/pkg/model"
-	"feldrise.com/balade/pkg/reservation"
 	"feldrise.com/balade/pkg/notifications/email"
+	"feldrise.com/balade/pkg/reservation"
 	"github.com/go-chi/chi"
 	"github.com/go-chi/render"
 	"gorm.io/gorm"
@@ -335,10 +335,13 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The zone is required at every modification, as at the creation.
-	if zone, ok := data["zone"].(string); !ok || !model.IsZone(zone) {
-		render.Render(w, r, errors.ErrInvalidRequest(model.ErrInvalidZone))
+	rawZone, _ := data["zone"].(string)
+	zone, err := model.ParseZone(rawZone)
+	if err != nil {
+		render.Render(w, r, errors.ErrInvalidRequest(err))
 		return
 	}
+	data["zone"] = string(zone)
 
 	id := chi.URLParam(r, "id")
 

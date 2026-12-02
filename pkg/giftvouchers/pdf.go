@@ -72,8 +72,8 @@ type printable struct {
 func printableOf(voucher *dbmodel.GiftVoucher, applicationURL string) printable {
 	return printable{
 		Offered:         voucher.Kind == dbmodel.GiftVoucherKindOffered,
-		BuyerName:       valueOf(voucher.BuyerName),
-		BeneficiaryName: valueOf(voucher.BeneficiaryName),
+		BuyerName:       singleLine(valueOf(voucher.BuyerName)),
+		BeneficiaryName: singleLine(valueOf(voucher.BeneficiaryName)),
 		Message:         valueOf(voucher.Message),
 		Amount:          printedAmount(voucher.InitialAmount),
 		Code:            DisplayCode(voucher.Code),
@@ -81,6 +81,11 @@ func printableOf(voucher *dbmodel.GiftVoucher, applicationURL string) printable 
 		BalanceURL:      displayURL(balanceURL(applicationURL)),
 		ApplicationURL:  displayURL(applicationURL),
 	}
+}
+
+// singleLine is the text on a single line, its words separated by a space.
+func singleLine(text string) string {
+	return strings.Join(strings.Fields(text), " ")
 }
 
 // printedAmount is the amount in euros, without cents when there are none:
@@ -221,17 +226,17 @@ func (d *drawer) ticket(v printable) float64 {
 	d.code(v.Code, codeTop, codeHeight)
 
 	if from := v.fromLine(); from != "" {
-		size, lines := d.fit(latoB, from, textWidth, 13, 9, 3*13*1.25)
+		size, lines, _ := d.fit(latoB, from, textWidth, 13, 9, 3*13*1.25)
 		d.lines(latoB, size, text, textLeft, y, 1.25, lines, false)
 		y += float64(len(lines))*size*1.25 + 2*mm
 	}
 	if v.Message != "" {
 		message := "« " + v.Message + " »"
 		height := codeTop - 4*mm - y
-		size, lines := d.fit(loraIt, message, textWidth, 11, 6, height)
-		if float64(len(lines))*size*1.4 > height {
+		size, lines, fits := d.fit(loraIt, message, textWidth, 11, 6, height)
+		if !fits {
 			// Too many line breaks to fit: the message goes on in a paragraph.
-			size, lines = d.fit(loraIt, strings.Join(strings.Fields(message), " "), textWidth, 11, 6, height)
+			size, lines, _ = d.fit(loraIt, singleLine(message), textWidth, 11, 6, height)
 		}
 		d.lines(loraIt, size, text, textLeft, y, 1.4, lines, false)
 	}
@@ -296,12 +301,14 @@ func (d *drawer) stub(v printable, bottom float64) {
 func (d *drawer) instructions(v printable, ticketBottom float64) {
 	y := ticketBottom + 6*mm
 	cut := "Découpez le bon cadeau, gardez le mode d'emploi"
-	d.write(lato, 8, lightGrey, margin, y, cut)
+	d.scissors(margin, y+4)
+	cutLeft := margin + 8*mm
+	d.write(lato, 8, lightGrey, cutLeft, y, cut)
 	d.font(lato, 8)
 	d.pdf.SetLineWidth(0.4 * mm)
 	d.pdf.SetCustomLineType([]float64{1.2 * mm, 1 * mm}, 0)
 	d.stroke(lightGrey)
-	d.pdf.Line(margin+d.measure(cut)+2*mm, y+4, margin+contentWidth, y+4)
+	d.pdf.Line(cutLeft+d.measure(cut)+2*mm, y+4, margin+contentWidth, y+4)
 	d.pdf.SetLineType("")
 
 	y += 11 * mm
@@ -314,8 +321,8 @@ func (d *drawer) instructions(v printable, ticketBottom float64) {
 		title, text string
 	}{
 		{guideBinocularsImage, logoGreen, "Choisissez une balade", "avec paiement en ligne sur " + v.ApplicationURL + " et réservez."},
-		{guideChildImage, logoCyan, "Saisissez le code", "au moment de payer, une fois votre réservation confirmée par le guide."},
-		{guideBasketImage, logoRed, "Gardez le reste", "Le bon paie tout ou partie, le solde reste pour une prochaine balade."},
+		{guideChildImage, logoCyan, "Saisissez le code", "au moment de payer, une fois votre réservation confirmée."},
+		{guideBasketImage, logoRed, "Gardez le solde", "Le bon paie tout ou partie de la réservation, son solde sert pour une prochaine balade."},
 	}
 	gap := 6 * mm
 	columnWidth := (contentWidth - 2*gap) / 3
@@ -338,6 +345,21 @@ func (d *drawer) instructions(v printable, ticketBottom float64) {
 	footer := "Solde du bon : " + v.BalanceURL
 	d.font(lora, 9.5)
 	d.write(lora, 9.5, grey, margin+(contentWidth-d.measure(footer))/2, 841.89-margin-9.5, footer)
+}
+
+// scissors draws open scissors, their rings at left and their blades
+// pointing right along the cut line at y.
+func (d *drawer) scissors(left, y float64) {
+	d.stroke(grey)
+	d.pdf.SetLineType("")
+	d.pdf.SetLineWidth(0.35 * mm)
+	ring := 0.9 * mm
+	for _, side := range []float64{-1, 1} {
+		ringY := y + side*1.3*mm
+		d.pdf.Oval(left, ringY-ring, left+2*ring, ringY+ring)
+		// Each blade crosses the cut line, from one ring to the opposite side.
+		d.pdf.Line(left+2*ring, ringY-side*0.3*mm, left+6*mm, y-side*1.6*mm)
+	}
 }
 
 // drawer draws on the page, keeping the first error.
@@ -384,16 +406,26 @@ func (d *drawer) wrap(family string, size float64, text string, width float64) [
 	return lines
 }
 
-// fit returns the largest size, from max down to min, at which the text
-// wrapped to the width fits the height, and its lines.
-func (d *drawer) fit(family, text string, width, max, min, height float64) (float64, []string) {
-	size := max
-	lines := d.wrap(family, size, text, width)
-	for size > min && float64(len(lines))*size*1.4 > height {
+// fit returns the largest size, from largest down to smallest, at which the text
+// wrapped to the width fits the height, and its lines. When the text does not
+// fit even at smallest, its lines are cut to the height, ending with "…", and fits
+// is false.
+func (d *drawer) fit(family, text string, width, largest, smallest, height float64) (size float64, lines []string, fits bool) {
+	size = largest
+	lines = d.wrap(family, size, text, width)
+	for size > smallest && float64(len(lines))*size*1.4 > height {
 		size -= 0.5
 		lines = d.wrap(family, size, text, width)
 	}
-	return size, lines
+	room := int(height / (size * 1.4))
+	if len(lines) <= room {
+		return size, lines, true
+	}
+	lines = lines[:max(room, 0)]
+	if len(lines) > 0 {
+		lines[len(lines)-1] = strings.TrimRight(lines[len(lines)-1], " ") + "…"
+	}
+	return size, lines, false
 }
 
 // lines writes the lines from y, centered in the width when asked.

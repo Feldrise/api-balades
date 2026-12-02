@@ -95,3 +95,24 @@ func TestAnOfferedVoucherIsPrintedAsOfferedByBaladeEcoLogique(t *testing.T) {
 	expectPrinted(t, text, code, "OFFERT !", "Offert par Balade EcoLogique", "12,50 €")
 	expectNotPrinted(t, text, "À OFFRIR", "de la part de", "Pour ")
 }
+
+func TestAVoucherWithLineBreaksInItsNamesIsPrintedOnASinglePage(t *testing.T) {
+	h := testharness.New(t)
+	collector := designateCollector(t, h, "vera@example.com")
+	buy(t, h, collector, purchasePayload{
+		BuyerName:       "A" + strings.Repeat("\nA", 29),
+		BuyerEmail:      "a@example.com",
+		Amount:          5000,
+		BeneficiaryName: "B" + strings.Repeat("\nB", 29),
+		Message:         strings.Repeat("Joyeux anniversaire à tous les deux, profitez bien ! ", 6)[:300],
+	})
+
+	_, content := emailedPDF(t, h)
+	if pages := pdfPages(t, content); pages != 1 {
+		t.Errorf("expected the voucher on a single page, got %d", pages)
+	}
+	if outside := pdfTextOutOfPage(t, content); len(outside) != 0 {
+		t.Errorf("expected every text printed on the page, got %q off the page", outside)
+	}
+	expectPrinted(t, pdfText(t, content), "Pour B B B")
+}

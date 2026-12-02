@@ -65,6 +65,7 @@ func (config *Config) Get(w http.ResponseWriter, r *http.Request) {
 // @Param is_cancelled query boolean false "Filter by cancellation status"
 // @Param type query string false "Filter by ramble type"
 // @Param difficulty query string false "Filter by difficulty level"
+// @Param zone query string false "Filter by zone" Enums(rennes, broceliande)
 // @Param location query string false "Filter by location (partial match)"
 // @Param search query string false "Search in title, description, or location"
 // @Param date_from query string false "Filter rambles from this date (RFC3339 format)"
@@ -99,6 +100,10 @@ func (config *Config) GetAll(w http.ResponseWriter, r *http.Request) {
 
 		if difficulty := queryParams.Get("difficulty"); difficulty != "" {
 			filter.Difficulty = &difficulty
+		}
+
+		if zone := queryParams.Get("zone"); zone != "" {
+			filter.Zone = &zone
 		}
 
 		if location := queryParams.Get("location"); location != "" {
@@ -208,6 +213,7 @@ func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
 		Type:              *payload.Type,
 		Date:              payload.Date,
 		Location:          payload.Location,
+		Zone:              *payload.Zone,
 		MeetingPoint:      payload.MeetingPoint,
 		MeetingLatitude:   payload.MeetingLatitude,
 		MeetingLongitude:  payload.MeetingLongitude,
@@ -299,7 +305,7 @@ func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
 
 // Update godoc
 // @Summary Update an existing ramble
-// @Description Update an existing ramble with the provided data
+// @Description Update an existing ramble with the provided data. The zone (rennes or broceliande) is required.
 // @ID update-ramble
 // @Accept json
 // @Produce json
@@ -324,6 +330,12 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 	err := json.NewDecoder(r.Body).Decode(&data)
 	if err != nil {
 		render.Render(w, r, errors.ErrInvalidRequest(err))
+		return
+	}
+
+	// The zone is required at every modification, as at the creation.
+	if zone, ok := data["zone"].(string); !ok || !model.IsZone(zone) {
+		render.Render(w, r, errors.ErrInvalidRequest(model.ErrInvalidZone))
 		return
 	}
 
@@ -474,6 +486,7 @@ func (config *Config) Duplicate(w http.ResponseWriter, r *http.Request) {
 		Type:              sourceRamble.Type,
 		Date:              payload.Date,
 		Location:          sourceRamble.Location,
+		Zone:              sourceRamble.Zone,
 		MeetingPoint:      sourceRamble.MeetingPoint,
 		MeetingLatitude:   sourceRamble.MeetingLatitude,
 		MeetingLongitude:  sourceRamble.MeetingLongitude,

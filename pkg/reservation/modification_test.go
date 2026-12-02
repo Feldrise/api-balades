@@ -529,7 +529,7 @@ func TestRaisingTheCapacityOfARambleAdmitsTheWaitingList(t *testing.T) {
 	admin := h.Token(h.CreateUser("admin@example.com", "admin"))
 	updateCapacity := func(maxParticipants any) {
 		t.Helper()
-		response := h.Do(http.MethodPut, fmt.Sprintf("/rambles/%d", ramble.ID), map[string]any{"max_participants": maxParticipants}, admin)
+		response := h.Do(http.MethodPut, fmt.Sprintf("/rambles/%d", ramble.ID), map[string]any{"max_participants": maxParticipants, "zone": "broceliande"}, admin)
 		if response.Code != http.StatusOK {
 			t.Fatalf("updating the ramble: expected 200, got %d: %s", response.Code, response.Body)
 		}

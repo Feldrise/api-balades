@@ -12,6 +12,7 @@ import (
 	"feldrise.com/balade/database"
 	"feldrise.com/balade/database/dbmodel"
 	"feldrise.com/balade/pkg/authentication"
+	"feldrise.com/balade/pkg/model"
 	"feldrise.com/balade/pkg/notifications/email"
 	"feldrise.com/balade/pkg/security"
 	"gorm.io/gorm"
@@ -62,6 +63,8 @@ type Price struct {
 // RambleOptions describes a ramble created by CreateRamble.
 type RambleOptions struct {
 	Title string
+	// Zone defaults to broceliande, the zone of the ramble's location.
+	Zone string
 	// Date defaults to 10 days after the clock's current time.
 	Date            *time.Time
 	MaxParticipants *int
@@ -90,11 +93,16 @@ func (h *Harness) CreateRamble(options RambleOptions) *dbmodel.Ramble {
 		title = "Balade des oiseaux"
 	}
 	location := "Forêt de Brocéliande"
+	zone := options.Zone
+	if zone == "" {
+		zone = model.ZoneBroceliande
+	}
 
 	ramble := &dbmodel.Ramble{
 		Title:           title,
 		Date:            &date,
 		Location:        &location,
+		Zone:            zone,
 		MaxParticipants: options.MaxParticipants,
 		PaymentEnabled:  options.PaymentEnabled,
 		PaymentRequired: options.PaymentRequired,

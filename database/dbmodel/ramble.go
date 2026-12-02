@@ -29,6 +29,7 @@ type Ramble struct {
 	Type                   string `gorm:"not null;default:'Découverte générale'"`
 	Date                   *time.Time
 	Location               *string
+	Zone                   string `gorm:"not null;default:''"` // One of model.Zones, empty before the zones migration
 	MeetingPoint           *string
 	MeetingLatitude        *float64
 	MeetingLongitude       *float64
@@ -143,6 +144,7 @@ func (rm Ramble) ToModel() model.Ramble {
 		Type:                   rm.Type,
 		Date:                   rm.Date,
 		Location:               rm.Location,
+		Zone:                   rm.Zone,
 		MeetingPoint:           rm.MeetingPoint,
 		MeetingLatitude:        rm.MeetingLatitude,
 		MeetingLongitude:       rm.MeetingLongitude,
@@ -180,6 +182,7 @@ type RambleFilter struct {
 	Type               *string
 	Difficulty         *string
 	Location           *string
+	Zone               *string
 	Search             *string    // Search in title, description, location
 	DateFrom           *time.Time // Filter rambles from this date
 	DateTo             *time.Time // Filter rambles to this date
@@ -257,6 +260,10 @@ func (r *rambleRepository) FindAll(filter *RambleFilter) ([]Ramble, error) {
 
 		if filter.Difficulty != nil {
 			tx = tx.Where("difficulty = ?", *filter.Difficulty)
+		}
+
+		if filter.Zone != nil {
+			tx = tx.Where("zone = ?", *filter.Zone)
 		}
 
 		if filter.Location != nil {

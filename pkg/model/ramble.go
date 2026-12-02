@@ -6,6 +6,28 @@ import (
 	"time"
 )
 
+// The zones of a ramble. Adding one needs an update of the API and of the app.
+const (
+	ZoneRennes      = "rennes"
+	ZoneBroceliande = "broceliande"
+)
+
+// Zones are the zones a ramble can take place in.
+var Zones = []string{ZoneRennes, ZoneBroceliande}
+
+// IsZone reports whether value is one of the Zones.
+func IsZone(value string) bool {
+	for _, zone := range Zones {
+		if zone == value {
+			return true
+		}
+	}
+	return false
+}
+
+// ErrInvalidZone is returned for a missing zone or a zone out of Zones.
+var ErrInvalidZone = errors.New("zone is required, one of: rennes, broceliande")
+
 type RamblePrice struct {
 	Label  string  `json:"label"`
 	Amount float64 `json:"amount"`
@@ -21,6 +43,7 @@ type Ramble struct {
 	Type                   string        `json:"type"`
 	Date                   *time.Time    `json:"date,omitempty"`
 	Location               *string       `json:"location,omitempty"`
+	Zone                   string        `json:"zone" enums:"rennes,broceliande"`
 	MeetingPoint           *string       `json:"meeting_point,omitempty"`
 	MeetingLatitude        *float64      `json:"meeting_latitude,omitempty"`
 	MeetingLongitude       *float64      `json:"meeting_longitude,omitempty"`
@@ -54,6 +77,7 @@ type RambleCreatePayload struct {
 	Type                     *string       `json:"type" binding:"required"`
 	Date                     *time.Time    `json:"date,omitempty"`
 	Location                 *string       `json:"location,omitempty"`
+	Zone                     *string       `json:"zone" binding:"required" enums:"rennes,broceliande"`
 	MeetingPoint             *string       `json:"meeting_point,omitempty"`
 	MeetingLatitude          *float64      `json:"meeting_latitude,omitempty"`
 	MeetingLongitude         *float64      `json:"meeting_longitude,omitempty"`
@@ -86,6 +110,10 @@ func (rb *RambleCreatePayload) Bind(r *http.Request) error {
 
 	if rb.Difficulty == nil {
 		return errors.New("difficulty is required")
+	}
+
+	if rb.Zone == nil || !IsZone(*rb.Zone) {
+		return ErrInvalidZone
 	}
 
 	if len(rb.Prices) == 0 {

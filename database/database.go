@@ -44,6 +44,10 @@ func Migrate(database *gorm.DB) {
 	if err := MigrateLegacyRegistrations(database); err != nil {
 		log.Fatalf("Error migrating legacy registrations to reservations: %s", err)
 	}
+
+	if err := MigrateRambleZones(database); err != nil {
+		log.Fatalf("Error classifying the rambles without zone: %s", err)
+	}
 }
 
 func ApplySeeds(database *gorm.DB) {

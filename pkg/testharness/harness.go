@@ -271,8 +271,9 @@ func emptyTables(db *gorm.DB, fill func(tx *gorm.DB) error) error {
 
 // Response is a recorded HTTP response.
 type Response struct {
-	Code int
-	Body []byte
+	Code   int
+	Header http.Header
+	Body   []byte
 }
 
 // JSON decodes the response body into target, failing the test on error.
@@ -328,5 +329,16 @@ func (h *Harness) DoFrom(client Client, method string, path string, body any, to
 	recorder := httptest.NewRecorder()
 	h.Router.ServeHTTP(recorder, request)
 
-	return &Response{Code: recorder.Code, Body: recorder.Body.Bytes()}
+	return &Response{Code: recorder.Code, Header: recorder.Header(), Body: recorder.Body.Bytes()}
+}
+
+// Fetch sends a GET request to path of the API server, outside /api/v1, such
+// as an uploaded file under /uploads.
+func (h *Harness) Fetch(path string) *Response {
+	h.t.Helper()
+
+	recorder := httptest.NewRecorder()
+	h.Router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+
+	return &Response{Code: recorder.Code, Header: recorder.Header(), Body: recorder.Body.Bytes()}
 }

@@ -26,6 +26,13 @@ func Migrate(database *gorm.DB) {
 		&dbmodel.Reservation{},
 		&dbmodel.Participant{},
 		&dbmodel.Payment{},
+		&dbmodel.GiftVoucherSetting{},
+		&dbmodel.GiftVoucherPurchase{},
+		&dbmodel.GiftVoucher{},
+		&dbmodel.GiftVoucherUse{},
+		&dbmodel.GiftVoucherRecredit{},
+		&dbmodel.GiftVoucherPayout{},
+		&dbmodel.GiftVoucherPayoutLine{},
 	)
 
 	ensureCaseInsensitiveUserEmails(database)

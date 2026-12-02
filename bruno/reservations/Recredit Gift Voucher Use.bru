@@ -1,0 +1,24 @@
+meta {
+  name: Recredit Gift Voucher Use
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{base_url}}/reservations/{{reservation_id}}/gift-voucher-uses/{{gift_voucher_use_id}}/recredit
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  {
+    "amount": 1000
+  }
+}
+docs {
+  Guide of the ramble, or admin allowed to manage payments: gives back amount cents of the use to the gift voucher, within the net amount of the use. The expiry of the voucher is unchanged; the reservation owes as much again. Nothing is ever recredited automatically. 404 when the reservation has no such use; 409 `recredit_exceeds_net_amount`, `gift_voucher_expired`, `gift_voucher_cancelled`.
+}

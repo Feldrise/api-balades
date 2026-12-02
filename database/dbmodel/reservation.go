@@ -45,6 +45,8 @@ type Reservation struct {
 	User         User          `gorm:"foreignKey:UserID"`
 	Participants []Participant `gorm:"foreignKey:ReservationID"`
 	Payments     []Payment     `gorm:"foreignKey:ReservationID"`
+	// GiftVoucherUses are the amounts taken from gift vouchers to pay it.
+	GiftVoucherUses []GiftVoucherUse `gorm:"foreignKey:ReservationID"`
 }
 
 // Participant is a person attending a ramble under a reservation.
@@ -137,14 +139,21 @@ func (r *Reservation) HasMissingPrices() bool {
 }
 
 // HasSuccessfulPayment reports whether the reservation keeps an amount paid,
-// that is a payment succeeded and not entirely refunded.
+// by card or gift voucher: a payment succeeded and not entirely refunded, or a
+// use of a voucher not entirely recredited.
 func (r *Reservation) HasSuccessfulPayment() bool {
 	return r.AmountPaid() > 0
 }
 
-// AmountPaid returns the amount in cents collected and kept: the payments
-// succeeded, minus their refunds.
+// AmountPaid returns the amount in cents paid and kept: by card and by gift
+// voucher.
 func (r *Reservation) AmountPaid() int64 {
+	return r.AmountPaidByCard() + r.AmountPaidByVoucher("")
+}
+
+// AmountPaidByCard returns the amount in cents collected and kept by card: the
+// payments succeeded, minus their refunds.
+func (r *Reservation) AmountPaidByCard() int64 {
 	var paid int64
 	for i := range r.Payments {
 		paid += r.Payments[i].NetAmount()
@@ -152,8 +161,21 @@ func (r *Reservation) AmountPaid() int64 {
 	return paid
 }
 
+// AmountPaidByVoucher returns the amount in cents taken from gift vouchers of
+// the kind (any kind when empty) and kept: the uses minus what was
+// recredited. It requires the GiftVoucher of the uses to be loaded for a kind.
+func (r *Reservation) AmountPaidByVoucher(kind string) int64 {
+	var paid int64
+	for i := range r.GiftVoucherUses {
+		if use := &r.GiftVoucherUses[i]; kind == "" || use.GiftVoucher.Kind == kind {
+			paid += use.NetAmount()
+		}
+	}
+	return paid
+}
+
 // AmountDue returns the amount in cents left to pay: the estimated amount
-// minus the amount paid, never below zero.
+// minus the amount paid by card and gift voucher, never below zero.
 func (r *Reservation) AmountDue() int64 {
 	return max(r.EstimatedAmount()-r.AmountPaid(), 0)
 }
@@ -172,7 +194,8 @@ func toCents(amount float64) int64 {
 	return int64(math.Round(amount * 100))
 }
 
-// ToModel requires the Ramble (with its prices), Participants and Payments to be loaded.
+// ToModel requires the Ramble (with its prices), Participants, Payments and
+// GiftVoucherUses (with their GiftVoucher) to be loaded.
 func (r *Reservation) ToModel() *model.Reservation {
 	participants := make([]model.Participant, len(r.Participants))
 	for i, participant := range r.Participants {
@@ -205,6 +228,11 @@ func (r *Reservation) ToModel() *model.Reservation {
 		}
 	}
 
+	uses := make([]model.ReservationGiftVoucherUse, len(r.GiftVoucherUses))
+	for i := range r.GiftVoucherUses {
+		uses[i] = r.GiftVoucherUses[i].ToModel()
+	}
+
 	reservation := &model.Reservation{
 		ID:                   r.ID,
 		CreatedAt:            r.CreatedAt,
@@ -225,6 +253,11 @@ func (r *Reservation) ToModel() *model.Reservation {
 		HasSuccessfulPayment: r.HasSuccessfulPayment(),
 		AmountPaid:           r.AmountPaid(),
 		AmountDue:            r.AmountDue(),
+
+		GiftVoucherUses:            uses,
+		AmountPaidByCard:           r.AmountPaidByCard(),
+		AmountPaidByGiftVoucher:    r.AmountPaidByVoucher(GiftVoucherKindPurchased),
+		AmountPaidByOfferedVoucher: r.AmountPaidByVoucher(GiftVoucherKindOffered),
 	}
 
 	if r.Ramble.ID != 0 {
@@ -340,6 +373,7 @@ func (l *LockedRamble) CancelledReservation(id uint) (*Reservation, error) {
 	var reservation Reservation
 	err := l.tx.Preload("Participants", func(db *gorm.DB) *gorm.DB { return db.Order("participants.id ASC") }).
 		Preload("Payments").
+		Preload("GiftVoucherUses").
 		Where("ramble_id = ? AND status = ?", l.Ramble.ID, ReservationStatusCancelled).
 		First(&reservation, id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -415,7 +449,9 @@ func preloadReservation(tx *gorm.DB) *gorm.DB {
 		Preload("Ramble.Prices").
 		Preload("User.UserProfile").
 		Preload("Participants", func(db *gorm.DB) *gorm.DB { return db.Order("participants.id ASC") }).
-		Preload("Payments", func(db *gorm.DB) *gorm.DB { return db.Order("payments.created_at ASC") })
+		Preload("Payments", func(db *gorm.DB) *gorm.DB { return db.Order("payments.created_at ASC") }).
+		Preload("GiftVoucherUses", func(db *gorm.DB) *gorm.DB { return db.Order("gift_voucher_uses.created_at ASC") }).
+		Preload("GiftVoucherUses.GiftVoucher")
 }
 
 func (r *reservationRepository) FindByID(id uint) (*Reservation, error) {
@@ -574,6 +610,7 @@ func (r *reservationRepository) ModifyForRamble(rambleID uint, modify func(locke
 		var active []Reservation
 		err = tx.Preload("Participants", func(db *gorm.DB) *gorm.DB { return db.Order("participants.id ASC") }).
 			Preload("Payments").
+			Preload("GiftVoucherUses").
 			Where("ramble_id = ? AND status <> ?", rambleID, ReservationStatusCancelled).
 			Order("created_at ASC").
 			Find(&active).Error

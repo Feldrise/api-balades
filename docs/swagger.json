@@ -273,6 +273,785 @@
                 }
             }
         },
+        "/gift-vouchers": {
+            "get": {
+                "description": "The gift vouchers the user collected, every one for an admin allowed to manage payments, newest first, with their uses",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "List the gift vouchers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Part of the code (whatever its case and dashes), of the email of the buyer or of the recipient",
+                        "name": "search",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "active, expired, exhausted or cancelled",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "purchased or offered",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/GiftVoucher"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/access": {
+            "get": {
+                "description": "Whether the user sees and cancels gift vouchers (an admin allowed to manage payments: all of them; a collector, current or former: those he collected) and offers some (an admin allowed to manage payments, or the current collector)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get the access of the user to the gift vouchers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherAccess"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/availability": {
+            "get": {
+                "description": "Gift vouchers can be bought once a collector with online payment is designated (public)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Tell whether gift vouchers can be bought",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherAvailability"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/collector": {
+            "get": {
+                "description": "The guide who collects the sales of gift vouchers, null when none is designated (manage:payments)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get the gift voucher collector",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCollector"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Designates the guide, who must have online payment, to collect the sales of gift vouchers, or none with a null guide_id. The vouchers sold so far stay the former collector's (manage:payments)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Designate the gift voucher collector",
+                "parameters": [
+                    {
+                        "description": "Collector",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCollector"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCollector"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "the guide does not exist",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: collector_without_online_payment",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/debts": {
+            "get": {
+                "description": "What the user, a collector current or former, owes each guide (every collector for an admin allowed to manage payments): the net uses of bought vouchers on the rambles of guides other than their collector, not settled by a payout, and the recredits of uses already settled, negative. Apart, never owed, the uses of offered vouchers on the rambles of other guides",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get what the collectors owe the guides",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherDebts"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/lookup": {
+            "post": {
+                "description": "The initial amount, balance, expiry and status (active, expired, exhausted, cancelled) of the gift voucher of the code, whatever its case, spaces and dashes (public)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Look up a gift voucher",
+                "parameters": [
+                    {
+                        "description": "Code",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherLookupPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherBalance"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "reason: gift_voucher_unknown",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many unknown codes tried from the address lately)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/offered": {
+            "post": {
+                "description": "Issues a gift voucher of any amount, collected by the current collector, without payment, and emails it with its code and the printable voucher to its recipient, as a bought one (current collector, or admin allowed to manage payments)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Offer a gift voucher",
+                "parameters": [
+                    {
+                        "description": "Offered voucher",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherOfferPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucher"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: no_collector",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/owed": {
+            "get": {
+                "description": "What the collectors owe the guide of the user for the bought vouchers used on his rambles, not settled yet (negative when recredits of uses settled outweigh), the payouts made to him, not cancelled, and apart what offered vouchers paid him, never owed. The codes of the vouchers are hidden but their last 4 characters",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get what the guide is owed for the gift vouchers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherOwed"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/payouts": {
+            "get": {
+                "description": "The payouts of the user, a collector current or former (of every collector for an admin allowed to manage payments), cancelled ones included, latest first, with the lines they settle",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "List the payouts",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/GiftVoucherPayout"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Records the transfer, made outside the platform, from the collector to a guide, which settles the lines chosen of what the collector owes him, every one when none is: the uses due, with their recredits, and the adjustments, deducted. The lines must amount to more than 0 (a collector current or former, for his own debts, or an admin allowed to manage payments, for the collector given)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Record a payout",
+                "parameters": [
+                    {
+                        "description": "Payout",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPayoutPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPayout"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: payout_line_unavailable, payout_not_positive",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/payouts/{id}/cancel": {
+            "post": {
+                "description": "Cancels a payout recorded by mistake: the lines it settled are due again (its collector, or an admin allowed to manage payments)",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Cancel a payout",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Payout ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPayout"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: payout_cancelled",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/purchases": {
+            "post": {
+                "description": "Prepares the card payment of a gift voucher on the Stripe of the collector, without account. The voucher is issued, and emailed to the buyer with its code and a printable PDF, once the payment succeeds (public)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Buy a gift voucher",
+                "parameters": [
+                    {
+                        "description": "Purchase",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherPurchasePayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/PaymentResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "reason: invalid_gift_voucher_amount (not a whole number of euros from 10 € to 300 €)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: gift_vouchers_unavailable (no collector with online payment)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many purchases started from the address lately)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/{id}": {
+            "get": {
+                "description": "The gift voucher, with its uses, to its collector or to an admin allowed to manage payments",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Get a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Gift voucher ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucher"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/gift-vouchers/{id}/cancel": {
+            "post": {
+                "description": "Cancels the gift voucher with the reason: its balance goes to 0 and it can no longer be used nor recredited. Its uses stay due (its collector, or admin allowed to manage payments)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "gift-vouchers"
+                ],
+                "summary": "Cancel a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Gift voucher ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Reason",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherCancelPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucher"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: gift_voucher_cancelled",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/guides": {
             "get": {
                 "description": "Get all guides with optional active filter",
@@ -317,7 +1096,7 @@
                 }
             },
             "post": {
-                "description": "Create a new guide",
+                "description": "Create a new guide (create:user)",
                 "consumes": [
                     "application/json"
                 ],
@@ -352,6 +1131,12 @@
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }
@@ -560,7 +1345,7 @@
                 }
             },
             "put": {
-                "description": "Update an existing guide with the provided data",
+                "description": "Update the profile of a guide (update:user, or the guide herself with update:user:self)",
                 "consumes": [
                     "application/json"
                 ],
@@ -607,6 +1392,12 @@
                             "type": "string"
                         }
                     },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "404": {
                         "description": "not found",
                         "schema": {
@@ -622,7 +1413,7 @@
                 }
             },
             "delete": {
-                "description": "Delete a guide by its ID",
+                "description": "Delete a guide by its ID (delete:user)",
                 "summary": "Delete a guide",
                 "operationId": "delete-guide",
                 "parameters": [
@@ -640,6 +1431,12 @@
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }
@@ -730,7 +1527,7 @@
         },
         "/guides/{id}/payment-config": {
             "put": {
-                "description": "Update payment configuration for a guide including Stripe credentials",
+                "description": "Update payment configuration for a guide including Stripe credentials (configure:guide-payments or manage:payments, or the guide herself with configure:guide-payments:self)",
                 "consumes": [
                     "application/json"
                 ],
@@ -775,6 +1572,12 @@
                     },
                     "401": {
                         "description": "unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "string"
                         }
@@ -2123,6 +2926,244 @@
                 }
             }
         },
+        "/reservations/{id}/gift-voucher-uses/{useId}/recredit": {
+            "post": {
+                "description": "For the guide of the ramble, or an admin allowed to manage payments: gives back to the gift voucher all or part of the net amount of its use on the reservation. The voucher must be neither expired nor cancelled, and its expiry is unchanged. The reservation owes as much again. Nothing is ever recredited automatically.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reservations"
+                ],
+                "summary": "Recredit a use of a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Use ID",
+                        "name": "useId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Amount",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherRecreditPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Reservation"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "the reservation has no such use",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: recredit_exceeds_net_amount, gift_voucher_expired or gift_voucher_cancelled",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/reservations/{id}/gift-vouchers": {
+            "post": {
+                "description": "For the booker of a confirmed reservation of a ramble with online payment: takes from the gift voucher of the code (whatever its case, spaces and dashes), whoever bought it, the least of its balance and the amount due. The use is final. The open payments by card are cancelled; payment holds the payment by card of the rest, null when the vouchers paid it all.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reservations"
+                ],
+                "summary": "Pay a reservation with a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Code",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherUsePayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ReservationPaidByGiftVoucher"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "reason: gift_voucher_unknown",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: gift_voucher_expired, gift_voucher_exhausted, gift_voucher_cancelled, online_payment_disabled, reservation_not_confirmed, reservation_waiting_list, reservation_cancelled, ramble_cancelled, missing_prices, nothing_to_pay or payment_being_collected",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many unknown codes tried lately from the address or for the reservation)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/reservations/{id}/gift-vouchers/preview": {
+            "post": {
+                "description": "What the gift voucher of the code would pay of the reservation, and what would be left on it and to pay by card, without taking anything from it. Refused as the use is.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "reservations"
+                ],
+                "summary": "Preview the payment of a reservation with a gift voucher",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Reservation ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Code",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherUsePayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/GiftVoucherUse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "reason: gift_voucher_unknown",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "reason: as for the use",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/reservations/{id}/participants": {
             "post": {
                 "description": "Add participants, until the ramble starts, to a pending or confirmed reservation if they all fit in the places left, or to a reservation in waiting list. Participants added to a confirmed reservation are confirmed, and payment holds the complementary payment of their prices when online payment is enabled. When the payment cannot be prepared, the participants stay added and payment_unavailable is true: the complement is paid later through the confirmation. The booker receives a summary email.",
@@ -2485,6 +3526,464 @@
                 },
                 "status": {
                     "description": "user-level status message",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucher": {
+            "type": "object",
+            "properties": {
+                "balance": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "beneficiary_name": {
+                    "type": "string"
+                },
+                "buyer_email": {
+                    "type": "string"
+                },
+                "buyer_name": {
+                    "description": "BuyerName and BuyerEmail are those of the buyer of a purchased voucher.",
+                    "type": "string"
+                },
+                "cancellation_reason": {
+                    "type": "string"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code in groups separated by dashes.",
+                    "type": "string"
+                },
+                "collector_guide_id": {
+                    "description": "CollectorGuideID is the collector who sold or offered the voucher.",
+                    "type": "integer"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "initial_amount": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "internal_reason": {
+                    "type": "string"
+                },
+                "issued_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is purchased or offered.",
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "recipient_email": {
+                    "description": "RecipientEmail and InternalReason are those of an offered voucher.",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status is active, expired, exhausted (no balance left) or cancelled.",
+                    "type": "string"
+                },
+                "uses": {
+                    "description": "Uses are the amounts taken from the voucher, oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherUseDetail"
+                    }
+                }
+            }
+        },
+        "GiftVoucherAccess": {
+            "type": "object",
+            "properties": {
+                "manage": {
+                    "description": "Manage tells whether the user sees and cancels gift vouchers: an admin\nallowed to manage payments sees them all, a collector, current or former,\nthose he collected.",
+                    "type": "boolean"
+                },
+                "offer": {
+                    "description": "Offer tells whether the user offers gift vouchers: an admin allowed to\nmanage payments, or the current collector.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "GiftVoucherAvailability": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available tells whether gift vouchers can be bought: a collector with online payment is designated.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "GiftVoucherBalance": {
+            "type": "object",
+            "properties": {
+                "balance": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code in groups separated by dashes.",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "initial_amount": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "Status is active, expired, exhausted (no balance left) or cancelled.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherCancelPayload": {
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "description": "Reason tells why the voucher is cancelled.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherCollector": {
+            "type": "object",
+            "properties": {
+                "guide_id": {
+                    "description": "GuideID is the guide who collects the sales of gift vouchers, null when none is designated.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherDebtLine": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents owed to the guide: the net amount of a use, negative for an adjustment.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code of the voucher, in groups separated by dashes: hidden but its last 4 characters, e.g. ****-****-****-PQRS, to the guide owed.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "description": "CreatedAt is when the voucher was used, or the use recredited.",
+                    "type": "string"
+                },
+                "id": {
+                    "description": "ID is the ID of the use, or of the recredit of an adjustment, to settle by a payout.",
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "Kind is use, or adjustment: a recredit of a use already settled by a payout, of a negative amount.",
+                    "type": "string"
+                },
+                "ramble_date": {
+                    "type": "string"
+                },
+                "ramble_id": {
+                    "type": "integer"
+                },
+                "ramble_title": {
+                    "type": "string"
+                },
+                "reservation_id": {
+                    "type": "integer"
+                },
+                "use_id": {
+                    "description": "UseID is the use of the line.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherDebts": {
+            "type": "object",
+            "properties": {
+                "debts": {
+                    "description": "Debts are what each collector owes each guide for the uses of bought vouchers on his rambles, not settled yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                },
+                "offered": {
+                    "description": "Offered are the uses of offered vouchers on the rambles of other guides: never owed, apart from the debts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                }
+            }
+        },
+        "GiftVoucherGuideBalance": {
+            "type": "object",
+            "properties": {
+                "collector_guide_id": {
+                    "type": "integer"
+                },
+                "collector_name": {
+                    "type": "string"
+                },
+                "guide_id": {
+                    "type": "integer"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherDebtLine"
+                    }
+                },
+                "total": {
+                    "description": "Total in cents of the lines, negative when recredits of uses settled outweigh the uses due.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherLookupPayload": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code as typed: its case, spaces and dashes do not matter.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherOfferPayload": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents, of at least 1 cent, without limit.",
+                    "type": "integer"
+                },
+                "beneficiary_name": {
+                    "description": "BeneficiaryName is printed on the voucher, up to 60 characters.",
+                    "type": "string"
+                },
+                "internal_reason": {
+                    "description": "InternalReason tells why the voucher is offered, never shown to its recipient.",
+                    "type": "string"
+                },
+                "message": {
+                    "description": "Message is printed on the voucher, up to 300 characters.",
+                    "type": "string"
+                },
+                "recipient_email": {
+                    "description": "RecipientEmail is who the voucher is emailed to.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherOwed": {
+            "type": "object",
+            "properties": {
+                "due": {
+                    "description": "Due is what each collector owes the guide, not settled yet.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                },
+                "offered": {
+                    "description": "Offered are the uses of offered vouchers on the rambles of the guide, never owed.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherGuideBalance"
+                    }
+                },
+                "payouts": {
+                    "description": "Payouts are the payouts made to the guide, not cancelled, latest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherPayout"
+                    }
+                }
+            }
+        },
+        "GiftVoucherPayout": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents of the lines settled.",
+                    "type": "integer"
+                },
+                "cancelled_at": {
+                    "type": "string"
+                },
+                "collector_guide_id": {
+                    "type": "integer"
+                },
+                "collector_name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "guide_id": {
+                    "type": "integer"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lines": {
+                    "description": "Lines are the lines the payout settled, with their amount when it was recorded, kept once it is cancelled.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/GiftVoucherDebtLine"
+                    }
+                },
+                "paid_on": {
+                    "description": "PaidOn is the day of the transfer, as YYYY-MM-DD.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherPayoutPayload": {
+            "type": "object",
+            "properties": {
+                "adjustment_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "collector_guide_id": {
+                    "description": "CollectorGuideID is the collector who pays out: the user himself when omitted, required for an admin.",
+                    "type": "integer"
+                },
+                "guide_id": {
+                    "description": "GuideID is the guide paid.",
+                    "type": "integer"
+                },
+                "paid_on": {
+                    "description": "PaidOn is the day of the transfer, as YYYY-MM-DD.",
+                    "type": "string"
+                },
+                "use_ids": {
+                    "description": "UseIDs and AdjustmentIDs are the IDs of the lines settled, of kind use and adjustment. When both are omitted, every line owed to the guide is settled.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "GiftVoucherPurchasePayload": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents: a whole number of euros from 10 € to 300 €.",
+                    "type": "integer"
+                },
+                "beneficiary_name": {
+                    "description": "BeneficiaryName is printed on the voucher, up to 60 characters.",
+                    "type": "string"
+                },
+                "buyer_email": {
+                    "type": "string"
+                },
+                "buyer_name": {
+                    "description": "BuyerName is printed on the voucher, up to 60 characters.",
+                    "type": "string"
+                },
+                "message": {
+                    "description": "Message is the personal message of the buyer, printed on the voucher, up to 300 characters.",
+                    "type": "string"
+                }
+            }
+        },
+        "GiftVoucherRecreditPayload": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents given back to the voucher, of at least 1 cent, within the net amount of the use.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherUse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents taken from the voucher: the least of its balance and the amount due.",
+                    "type": "integer"
+                },
+                "amount_due": {
+                    "description": "AmountDue is the amount in cents the reservation still owes after the use, to pay by card.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code in groups separated by dashes.",
+                    "type": "string"
+                },
+                "voucher_balance": {
+                    "description": "VoucherBalance is the balance in cents left on the voucher after the use.",
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherUseDetail": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "guide_id": {
+                    "description": "GuideID is the paying guide of the ramble when the voucher was used, the guide the use is owed to.",
+                    "type": "integer"
+                },
+                "guide_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "net_amount": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "ramble_date": {
+                    "type": "string"
+                },
+                "ramble_id": {
+                    "type": "integer"
+                },
+                "ramble_title": {
+                    "type": "string"
+                },
+                "recredited_amount": {
+                    "description": "in cents",
+                    "type": "integer"
+                },
+                "reservation_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "GiftVoucherUsePayload": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "Code as typed: its case, spaces and dashes do not matter.",
                     "type": "string"
                 }
             }
@@ -3103,7 +4602,19 @@
                     "type": "integer"
                 },
                 "amount_paid": {
-                    "description": "AmountPaid is the amount in cents paid and kept: the payments succeeded minus their refunds.",
+                    "description": "AmountPaid is the amount in cents paid and kept, by card and gift voucher:\nthe payments succeeded minus their refunds, and the uses of gift vouchers\nminus what was recredited.",
+                    "type": "integer"
+                },
+                "amount_paid_by_card": {
+                    "description": "AmountPaidByCard is the part of AmountPaid paid by card.",
+                    "type": "integer"
+                },
+                "amount_paid_by_gift_voucher": {
+                    "description": "AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.",
+                    "type": "integer"
+                },
+                "amount_paid_by_offered_voucher": {
+                    "description": "AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.",
                     "type": "integer"
                 },
                 "cancellation_date": {
@@ -3132,12 +4643,19 @@
                     "description": "EstimatedAmount is the amount in cents computed from the participants' known prices.",
                     "type": "integer"
                 },
+                "gift_voucher_uses": {
+                    "description": "GiftVoucherUses are the amounts taken from gift vouchers to pay it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationGiftVoucherUse"
+                    }
+                },
                 "has_missing_prices": {
                     "description": "HasMissingPrices tells that a participant's price is unknown, so that\nEstimatedAmount is incomplete.",
                     "type": "boolean"
                 },
                 "has_successful_payment": {
-                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded): after a removal or a cancellation, the booker\nis invited to contact the guide for a refund.",
+                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded, or a gift voucher used and not entirely\nrecredited): after a removal or a cancellation, the booker is invited to\ncontact the guide for a refund.",
                     "type": "boolean"
                 },
                 "id": {
@@ -3189,6 +4707,144 @@
                     }
                 },
                 "ramble_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "ReservationGiftVoucherUse": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "Amount in cents taken from the voucher.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code of the voucher, hidden but its last 4 characters, e.g. ****-****-****-PQRS.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "Kind of the voucher: purchased or offered.",
+                    "type": "string"
+                },
+                "net_amount": {
+                    "description": "NetAmount is Amount minus RecreditedAmount, in cents.",
+                    "type": "integer"
+                },
+                "recredited_amount": {
+                    "description": "RecreditedAmount is the part of Amount given back to the voucher, in cents.",
+                    "type": "integer"
+                }
+            }
+        },
+        "ReservationPaidByGiftVoucher": {
+            "type": "object",
+            "properties": {
+                "amount_due": {
+                    "description": "AmountDue is the amount in cents left to pay: EstimatedAmount minus AmountPaid, never below zero.",
+                    "type": "integer"
+                },
+                "amount_paid": {
+                    "description": "AmountPaid is the amount in cents paid and kept, by card and gift voucher:\nthe payments succeeded minus their refunds, and the uses of gift vouchers\nminus what was recredited.",
+                    "type": "integer"
+                },
+                "amount_paid_by_card": {
+                    "description": "AmountPaidByCard is the part of AmountPaid paid by card.",
+                    "type": "integer"
+                },
+                "amount_paid_by_gift_voucher": {
+                    "description": "AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.",
+                    "type": "integer"
+                },
+                "amount_paid_by_offered_voucher": {
+                    "description": "AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.",
+                    "type": "integer"
+                },
+                "cancellation_date": {
+                    "type": "string"
+                },
+                "cancellation_reason": {
+                    "type": "string"
+                },
+                "confirmation_date": {
+                    "type": "string"
+                },
+                "confirmation_deadline": {
+                    "type": "string"
+                },
+                "contact_email": {
+                    "type": "string"
+                },
+                "contact_phone": {
+                    "description": "ContactPhone is the phone of the booker, from their account, null when they gave none.",
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "estimated_amount": {
+                    "description": "EstimatedAmount is the amount in cents computed from the participants' known prices.",
+                    "type": "integer"
+                },
+                "gift_voucher_use": {
+                    "$ref": "#/definitions/GiftVoucherUse"
+                },
+                "gift_voucher_uses": {
+                    "description": "GiftVoucherUses are the amounts taken from gift vouchers to pay it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationGiftVoucherUse"
+                    }
+                },
+                "has_missing_prices": {
+                    "description": "HasMissingPrices tells that a participant's price is unknown, so that\nEstimatedAmount is incomplete.",
+                    "type": "boolean"
+                },
+                "has_successful_payment": {
+                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded, or a gift voucher used and not entirely\nrecredited): after a removal or a cancellation, the booker is invited to\ncontact the guide for a refund.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "participants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Participant"
+                    }
+                },
+                "payment": {
+                    "$ref": "#/definitions/PaymentResponse"
+                },
+                "payment_unavailable": {
+                    "description": "PaymentUnavailable tells that the change is saved but the payment could not\nbe prepared: it is to be made later, by confirming the reservation again.",
+                    "type": "boolean"
+                },
+                "payments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationPayment"
+                    }
+                },
+                "ramble": {
+                    "$ref": "#/definitions/ReservationRamble"
+                },
+                "ramble_id": {
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "pending, confirmed, waiting_list, cancelled",
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "user_id": {
                     "type": "integer"
                 }
             }
@@ -3246,7 +4902,19 @@
                     "type": "integer"
                 },
                 "amount_paid": {
-                    "description": "AmountPaid is the amount in cents paid and kept: the payments succeeded minus their refunds.",
+                    "description": "AmountPaid is the amount in cents paid and kept, by card and gift voucher:\nthe payments succeeded minus their refunds, and the uses of gift vouchers\nminus what was recredited.",
+                    "type": "integer"
+                },
+                "amount_paid_by_card": {
+                    "description": "AmountPaidByCard is the part of AmountPaid paid by card.",
+                    "type": "integer"
+                },
+                "amount_paid_by_gift_voucher": {
+                    "description": "AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.",
+                    "type": "integer"
+                },
+                "amount_paid_by_offered_voucher": {
+                    "description": "AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.",
                     "type": "integer"
                 },
                 "cancellation_date": {
@@ -3275,12 +4943,19 @@
                     "description": "EstimatedAmount is the amount in cents computed from the participants' known prices.",
                     "type": "integer"
                 },
+                "gift_voucher_uses": {
+                    "description": "GiftVoucherUses are the amounts taken from gift vouchers to pay it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ReservationGiftVoucherUse"
+                    }
+                },
                 "has_missing_prices": {
                     "description": "HasMissingPrices tells that a participant's price is unknown, so that\nEstimatedAmount is incomplete.",
                     "type": "boolean"
                 },
                 "has_successful_payment": {
-                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded): after a removal or a cancellation, the booker\nis invited to contact the guide for a refund.",
+                    "description": "HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded\nand not entirely refunded, or a gift voucher used and not entirely\nrecredited): after a removal or a cancellation, the booker is invited to\ncontact the guide for a refund.",
                     "type": "boolean"
                 },
                 "id": {

@@ -60,6 +60,49 @@ type RambleCancellationData struct {
 	CancellationReason string
 }
 
+// PaymentConfirmationData is the email telling the booker that the
+// reservation is paid, by card and gift vouchers. Amounts are formatted, e.g.
+// "18,50 €".
+type PaymentConfirmationData struct {
+	Title    string
+	Date     string
+	Location string
+	// Amount is the amount of the reservation, all paid.
+	Amount string
+	// PaidByCard is the part paid by card, empty when none.
+	PaidByCard string
+	// GiftVoucherUses are the parts paid by gift vouchers.
+	GiftVoucherUses []GiftVoucherUseInfo
+	ReservationURL  string
+}
+
+type GiftVoucherUseInfo struct {
+	// Kind is « Bon cadeau » or « Bon offert ».
+	Kind string
+	// Code is hidden but its last 4 characters.
+	Code   string
+	Amount string
+}
+
+// GiftVoucherData is the email of a gift voucher, with its code. Its free
+// texts are written by the buyer: the template escapes them.
+type GiftVoucherData struct {
+	// Offered tells that the voucher is offered by the collector, emailed to
+	// its recipient rather than to a buyer.
+	Offered         bool
+	BuyerName       string
+	BeneficiaryName string
+	Message         string
+	// Amount is formatted, e.g. "50,00 €".
+	Amount string
+	// Code is displayed in groups separated by dashes.
+	Code string
+	// ExpiresAt is formatted, e.g. "15 juin 2030".
+	ExpiresAt string
+	// BalanceURL is the page where the balance of the voucher is looked up.
+	BalanceURL string
+}
+
 // Service
 
 type Credentials struct {
@@ -69,6 +112,13 @@ type Credentials struct {
 	Password string
 }
 
+// Attachment is a file joined to an email, held in memory.
+type Attachment struct {
+	Name        string
+	ContentType string
+	Content     []byte
+}
+
 type EmailService interface {
-	Send(to string, subject string, templateName string, data interface{}, attachments ...string) error
+	Send(to string, subject string, templateName string, data interface{}, attachments ...Attachment) error
 }

@@ -15,7 +15,7 @@ type renderingEmailService struct {
 	bodies []string
 }
 
-func (s *renderingEmailService) Send(to string, subject string, templateName string, data interface{}, attachments ...string) error {
+func (s *renderingEmailService) Send(to string, subject string, templateName string, data interface{}, attachments ...email.Attachment) error {
 	body, err := email.Render("../../emails", templateName, data)
 	if err != nil {
 		return err

@@ -1,0 +1,25 @@
+meta {
+  name: Get Collector
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/collector
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  The guide who collects the sales of gift vouchers, guide_id null when none is designated. Restricted to manage:payments.
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

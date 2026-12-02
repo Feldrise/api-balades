@@ -97,7 +97,7 @@ func (config *Config) GetAll(w http.ResponseWriter, r *http.Request) {
 
 // Create godoc
 // @Summary Create Guide
-// @Description Create a new guide
+// @Description Create a new guide (create:user)
 // @ID create-guide
 // @Accept json
 // @Produce json
@@ -105,6 +105,7 @@ func (config *Config) GetAll(w http.ResponseWriter, r *http.Request) {
 // @Success 201 {object} Guide
 // @Failure 400 {string} string "bad request"
 // @Failure 401 {string} string "unauthorized"
+// @Failure 403 {string} string "forbidden"
 // @Failure 500 {string} string "internal server error"
 // @Router /guides [post]
 func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +171,7 @@ func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
 
 // Update godoc
 // @Summary Update an existing guide
-// @Description Update an existing guide with the provided data
+// @Description Update the profile of a guide (update:user, or the guide herself with update:user:self)
 // @ID update-guide
 // @Accept json
 // @Produce json
@@ -179,6 +180,7 @@ func (config *Config) Create(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} model.Guide
 // @Failure 400 {string} string "bad request"
 // @Failure 401 {string} string "unauthorized"
+// @Failure 403 {string} string "forbidden"
 // @Failure 404 {string} string "not found"
 // @Failure 500 {string} string "internal server error"
 // @Router /guides/{id} [put]
@@ -218,6 +220,11 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !canUpdateProfile(loggedUser, dbGuide) {
+		render.Render(w, r, errors.ErrForbidden("insufficient permissions"))
+		return
+	}
+
 	var avatarBase64 string
 	if avatarInterface, exists := data["avatar_base64"]; exists {
 		if avatarStr, ok := avatarInterface.(string); ok {
@@ -226,7 +233,7 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	delete(data, "avatar_base64")
 
-	helper.ApplyChanges(data, dbGuide)
+	helper.ApplyChanges(profileChanges(data), dbGuide)
 
 	if avatarBase64 != "" {
 		guideID := fmt.Sprintf("%d", dbGuide.ID)
@@ -249,11 +256,12 @@ func (config *Config) Update(w http.ResponseWriter, r *http.Request) {
 
 // Delete godoc
 // @Summary Delete a guide
-// @Description Delete a guide by its ID
+// @Description Delete a guide by its ID (delete:user)
 // @ID delete-guide
 // @Param id path int true "Guide ID"
 // @Success 204
 // @Failure 401 {string} string "unauthorized"
+// @Failure 403 {string} string "forbidden"
 // @Failure 404 {string} string "not found"
 // @Failure 500 {string} string "internal server error"
 // @Router /guides/{id} [delete]
@@ -296,7 +304,7 @@ func (config *Config) Delete(w http.ResponseWriter, r *http.Request) {
 
 // UpdatePaymentConfig godoc
 // @Summary Update payment configuration for a guide
-// @Description Update payment configuration for a guide including Stripe credentials
+// @Description Update payment configuration for a guide including Stripe credentials (configure:guide-payments or manage:payments, or the guide herself with configure:guide-payments:self)
 // @ID update-guide-payment-config
 // @Accept json
 // @Produce json
@@ -305,6 +313,7 @@ func (config *Config) Delete(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} map[string]string
 // @Failure 400 {string} string "bad request"
 // @Failure 401 {string} string "unauthorized"
+// @Failure 403 {string} string "forbidden"
 // @Failure 404 {string} string "not found"
 // @Failure 500 {string} string "internal server error"
 // @Router /guides/{id}/payment-config [put]
@@ -325,12 +334,6 @@ func (config *Config) UpdatePaymentConfig(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var payload model.GuidePaymentConfigPayload
-	if err := render.Decode(r, &payload); err != nil {
-		render.Render(w, r, errors.ErrInvalidRequest(err))
-		return
-	}
-
 	dbGuide, err := config.GuideRepository.FindByID(uint(idUint))
 	if err != nil {
 		render.Render(w, r, errors.ErrServerError(err))
@@ -339,6 +342,17 @@ func (config *Config) UpdatePaymentConfig(w http.ResponseWriter, r *http.Request
 
 	if dbGuide == nil {
 		render.Render(w, r, errors.ErrNotFound())
+		return
+	}
+
+	if !canConfigurePayments(loggedUser, dbGuide) {
+		render.Render(w, r, errors.ErrForbidden("insufficient permissions"))
+		return
+	}
+
+	var payload model.GuidePaymentConfigPayload
+	if err := render.Decode(r, &payload); err != nil {
+		render.Render(w, r, errors.ErrInvalidRequest(err))
 		return
 	}
 
@@ -612,7 +626,7 @@ func (config *Config) updateGuideFromRequest(w http.ResponseWriter, r *http.Requ
 	}
 	delete(data, "avatar_base64")
 
-	helper.ApplyChanges(data, dbGuide)
+	helper.ApplyChanges(profileChanges(data), dbGuide)
 
 	if avatarBase64 != "" {
 		guideID := fmt.Sprintf("%d", dbGuide.ID)

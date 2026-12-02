@@ -1,0 +1,33 @@
+meta {
+  name: Use Gift Voucher
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{base_url}}/reservations/{{reservation_id}}/gift-vouchers
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  {
+    "code": "{{gift_voucher_code}}"
+  }
+}
+
+docs {
+  For the booker of a confirmed reservation of a ramble with online payment: takes from the gift voucher of the code, whatever its case, spaces and dashes and whoever bought it, the least of its balance and the amount due. The use is final. The open payments by card are cancelled first; payment holds the payment by card of the rest, null when the vouchers paid it all (the booker is then emailed the payment). gift_voucher_use tells what was taken and what is left on the voucher.
+
+  Refused: 404 `gift_voucher_unknown`; 409 `gift_voucher_expired`, `gift_voucher_exhausted`, `gift_voucher_cancelled`, `online_payment_disabled`, `reservation_not_confirmed`, `nothing_to_pay`, `payment_being_collected` (a payment by card is being paid: try again once Stripe settled it); 429 `too_many_attempts` once 10 unknown codes were tried within the last hour from the address or for the reservation.
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

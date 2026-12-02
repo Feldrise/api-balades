@@ -1,0 +1,21 @@
+meta {
+  name: Get Availability
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/availability
+  body: none
+  auth: none
+}
+
+docs {
+  Tells whether gift vouchers can be bought: a collector with online payment is designated. Public.
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

@@ -74,6 +74,9 @@ type Payment struct {
 	PendingRefundAmount *int64
 	PendingRefundKey    *string
 
+	// DisputedAt is when Stripe told the payment disputed, nil while it is not.
+	DisputedAt *time.Time
+
 	// Foreign Objects
 	Guide Guide `gorm:"foreignKey:GuideID"`
 }
@@ -183,6 +186,10 @@ type PaymentRepository interface {
 	// refunded recorded never decreases. The statement waits for the payment
 	// locked by ForPayment. It reports whether a payment was changed.
 	RecordRefundedAmount(paymentIntentID string, refunded int64, at time.Time) (bool, error)
+	// RecordDispute records, in a single statement, that the payment of the
+	// Stripe payment intent is disputed, unless it is already. The statement
+	// waits for the payment locked. It reports whether a payment was changed.
+	RecordDispute(paymentIntentID string, at time.Time) (bool, error)
 	// SetPendingRefund records the refund of amount cents requested from
 	// Stripe with the idempotency key, or clears it when amount is nil.
 	SetPendingRefund(id uint, amount *int64, key *string) error
@@ -190,9 +197,9 @@ type PaymentRepository interface {
 	GetTotalAmountByGuide(guideID uint, status string) (int64, error)
 	// ForReservation locks the reservation and runs decide in a transaction with
 	// the reservation as it is once locked, with its Ramble, Participants and
-	// Payments, and a repository bound to the transaction. The payments of a
-	// reservation are so decided one at a time. A deleted reservation comes with
-	// its payments only. decide makes its calls to Stripe with ctx, which ends
+	// Payments and GiftVoucherUses, and a repository bound to the transaction.
+	// The payments of a reservation are so decided one at a time. A deleted
+	// reservation comes with its payments and uses of gift vouchers only. decide makes its calls to Stripe with ctx, which ends
 	// before the transaction.
 	ForReservation(reservationID uint, decide func(ctx context.Context, payments PaymentRepository, reservation *Reservation) error) error
 	// ForIdleReservation is ForReservation for a reconciliation in the
@@ -206,6 +213,23 @@ type PaymentRepository interface {
 	// decide gets nil when the payment does not exist. decide makes its calls
 	// to Stripe with ctx, which ends before the transaction.
 	ForPayment(paymentID uint, decide func(ctx context.Context, payments PaymentRepository, payment *Payment) error) error
+	// LockGiftVoucher locks, within ForReservation, the gift voucher of the
+	// normalized code, after the reservation, and returns it as it is once
+	// locked, nil when none has the code.
+	LockGiftVoucher(code string) (*GiftVoucher, error)
+	// RecordGiftVoucherUse records, within ForReservation, the use and takes
+	// its amount from the balance of its voucher. It fails with
+	// ErrGiftVoucherBalanceTooLow, recording nothing, rather than taking the
+	// balance below 0.
+	RecordGiftVoucherUse(use *GiftVoucherUse) error
+	// LockGiftVoucherByID locks, within ForReservation, the gift voucher, after
+	// the reservation, and returns it as it is once locked, nil when none.
+	LockGiftVoucherByID(id uint) (*GiftVoucher, error)
+	// RecreditGiftVoucherUse gives back, within ForReservation, amount cents of
+	// the use to the balance of its voucher. It fails with
+	// ErrRecreditExceedsNetAmount, recording nothing, rather than recrediting
+	// more than the net amount of the use.
+	RecreditGiftVoucherUse(use *GiftVoucherUse, amount int64) error
 }
 
 type paymentRepository struct {
@@ -432,6 +456,16 @@ func (r *paymentRepository) RecordRefundedAmount(paymentIntentID string, refunde
 	return result.RowsAffected > 0, result.Error
 }
 
+func (r *paymentRepository) RecordDispute(paymentIntentID string, at time.Time) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	result := r.db.WithContext(ctx).Model(&Payment{}).
+		Where("stripe_payment_intent_id = ? AND disputed_at IS NULL", paymentIntentID).
+		Update("disputed_at", at)
+	return result.RowsAffected > 0, result.Error
+}
+
 func (r *paymentRepository) SetPendingRefund(id uint, amount *int64, key *string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -495,6 +529,9 @@ func (r *paymentRepository) forReservation(reservationID uint, timeout time.Dura
 
 		if reservation.DeletedAt.Valid {
 			if err := tx.Where("reservation_id = ?", reservationID).Order("created_at ASC").Find(&reservation.Payments).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("reservation_id = ?", reservationID).Order("created_at ASC").Find(&reservation.GiftVoucherUses).Error; err != nil {
 				return err
 			}
 		} else if err := preloadReservation(tx).First(&reservation, reservationID).Error; err != nil {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"time"
 
 	"feldrise.com/balade/database"
@@ -13,6 +14,7 @@ import (
 	"feldrise.com/balade/pkg/authentication"
 	"feldrise.com/balade/pkg/notifications/email"
 	"feldrise.com/balade/pkg/security"
+	"gorm.io/gorm"
 )
 
 // CreateUser inserts a user with the given roles ("admin", "user", "guide").
@@ -69,6 +71,9 @@ type RambleOptions struct {
 	// Stripe credentials (see PaymentGuidePublicKey).
 	PaymentEnabled  bool
 	PaymentRequired bool
+	// PaymentGuide, when not nil, is the paying guide of the ramble with
+	// online payment, instead of a new one.
+	PaymentGuide *dbmodel.Guide
 }
 
 // CreateRamble inserts a ramble, published by default.
@@ -102,7 +107,10 @@ func (h *Harness) CreateRamble(options RambleOptions) *dbmodel.Ramble {
 		ramble.Prices = append(ramble.Prices, dbmodel.RamblePrice{Label: price.Label, Amount: price.Amount})
 	}
 
-	if options.PaymentEnabled {
+	if options.PaymentGuide != nil {
+		ramble.PaymentEnabled = true
+		ramble.PaymentGuideID = &options.PaymentGuide.ID
+	} else if options.PaymentEnabled {
 		guide := h.createPayingGuide()
 		ramble.PaymentGuideID = &guide.ID
 	}
@@ -121,6 +129,15 @@ const PaymentGuidePublicKey = "pk_test_guide"
 const PaymentGuideWebhookSecret = "whsec_test_guide"
 
 func (h *Harness) createPayingGuide() *dbmodel.Guide {
+	h.t.Helper()
+
+	return h.CreatePayingGuide(nil)
+}
+
+// CreatePayingGuide inserts a guide with online payment, Stripe credentials
+// (see PaymentGuidePublicKey) and a webhook signed with
+// PaymentGuideWebhookSecret, linked to user when not nil.
+func (h *Harness) CreatePayingGuide(user *dbmodel.User) *dbmodel.Guide {
 	h.t.Helper()
 
 	encryption := security.NewEncryptionService(jwtSecret)
@@ -144,6 +161,10 @@ func (h *Harness) createPayingGuide() *dbmodel.Guide {
 		StripeSecretKey:     &secretKey,
 		StripeWebhookSecret: &webhookSecret,
 		PaymentEnabled:      true,
+	}
+	if user != nil {
+		guide.UserID = &user.ID
+		guide.Email = user.Email
 	}
 	if err := h.DB.Create(guide).Error; err != nil {
 		h.t.Fatalf("creating paying guide: %v", err)
@@ -335,6 +356,30 @@ func (h *Harness) SendStripeChargeRefunded(guideID uint, paymentIntentID string,
 	return h.sendStripeEvent(guideID, event)
 }
 
+// SendStripeDisputeCreated sends the paying guide's webhook the
+// charge.dispute.created event Stripe sends once the payer disputes the charge
+// of the payment intent. A dispute carries no metadata of the payment intent.
+func (h *Harness) SendStripeDisputeCreated(guideID uint, paymentIntentID string) *Response {
+	h.t.Helper()
+
+	event := map[string]any{
+		"id":     "evt_charge.dispute.created_" + paymentIntentID,
+		"object": "event",
+		"type":   "charge.dispute.created",
+		"data": map[string]any{
+			"object": map[string]any{
+				"id":             "dp_" + paymentIntentID,
+				"object":         "dispute",
+				"charge":         "ch_" + paymentIntentID,
+				"payment_intent": paymentIntentID,
+				"reason":         "fraudulent",
+				"status":         "needs_response",
+			},
+		},
+	}
+	return h.sendStripeEvent(guideID, event)
+}
+
 // sendStripeEvent sends the paying guide's webhook the event, signed as Stripe would.
 func (h *Harness) sendStripeEvent(guideID uint, event map[string]any) *Response {
 	h.t.Helper()
@@ -350,4 +395,153 @@ func (h *Harness) sendStripeEvent(guideID uint, event map[string]any) *Response 
 	h.Router.ServeHTTP(recorder, request)
 
 	return &Response{Code: recorder.Code, Body: recorder.Body.Bytes()}
+}
+
+// DesignateCollector makes a guide with online payment, linked to an account
+// created with address, the collector of the sales of gift vouchers, as an
+// admin does through the API.
+func (h *Harness) DesignateCollector(address string) *dbmodel.Guide {
+	h.t.Helper()
+
+	guide := h.CreatePayingGuide(h.CreateUser(address, "guide"))
+	admin := h.Token(h.CreateUser("admin-"+address, "admin"))
+	response := h.Do(http.MethodPut, "/gift-vouchers/collector", map[string]any{"guide_id": guide.ID}, admin)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("designating the collector: expected 200, got %d: %s", response.Code, response.Body)
+	}
+	return guide
+}
+
+// BuyGiftVoucher buys a gift voucher of amount cents from the collector, as a
+// visitor does through the API, and pays it: its payment intent succeeds on
+// the Stripe of the collector. It returns the code of the voucher, as
+// emailed to the buyer.
+func (h *Harness) BuyGiftVoucher(collector *dbmodel.Guide, amount int64) string {
+	h.t.Helper()
+
+	response := h.Do(http.MethodPost, "/gift-vouchers/purchases", map[string]any{
+		"buyer_name":  "Acheteur",
+		"buyer_email": "buyer@example.com",
+		"amount":      amount,
+	}, "")
+	if response.Code != http.StatusCreated {
+		h.t.Fatalf("buying a gift voucher: expected 201, got %d: %s", response.Code, response.Body)
+	}
+	intents := h.Stripe.PaymentIntents()
+	if response := h.SendStripeWebhook(collector.ID, "payment_intent.succeeded", intents[len(intents)-1].ID); response.Code != http.StatusOK {
+		h.t.Fatalf("paying the gift voucher: expected 200, got %d: %s", response.Code, response.Body)
+	}
+
+	sent := h.Emails.SentWithTemplate("gift_voucher")
+	if len(sent) == 0 {
+		h.t.Fatalf("buying a gift voucher: no voucher emailed")
+	}
+	data, ok := sent[len(sent)-1].Data.(email.GiftVoucherData)
+	if !ok {
+		h.t.Fatalf("buying a gift voucher: unexpected email data %T", sent[len(sent)-1].Data)
+	}
+	return data.Code
+}
+
+// CancelGiftVoucher cancels the gift voucher of the code, as an admin allowed
+// to manage payments does through the API, its balance going to 0.
+func (h *Harness) CancelGiftVoucher(code string) {
+	h.t.Helper()
+
+	admin := h.Token(h.CreateUserWithPermissions(fmt.Sprintf("canceller-%d@example.com", time.Now().UnixNano()), "manage:payments"))
+	response := h.Do(http.MethodGet, "/gift-vouchers?search="+url.QueryEscape(code), nil, admin)
+	var vouchers []struct {
+		ID uint `json:"id"`
+	}
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("finding gift voucher %s: expected 200, got %d: %s", code, response.Code, response.Body)
+	}
+	response.JSON(h.t, &vouchers)
+	if len(vouchers) != 1 {
+		h.t.Fatalf("finding gift voucher %s: expected a single voucher, got %d", code, len(vouchers))
+	}
+
+	response = h.Do(http.MethodPost, fmt.Sprintf("/gift-vouchers/%d/cancel", vouchers[0].ID), map[string]any{"reason": "Annulé pour le test"}, admin)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("cancelling gift voucher %s: expected 200, got %d: %s", code, response.Code, response.Body)
+	}
+}
+
+// OfferGiftVoucher offers a gift voucher of amount cents to
+// winner@example.com, as the collector does through the API, and returns its
+// code, as emailed to its recipient. The collector must be linked to an
+// account (see DesignateCollector).
+func (h *Harness) OfferGiftVoucher(collector *dbmodel.Guide, amount int64) string {
+	h.t.Helper()
+
+	if collector.UserID == nil {
+		h.t.Fatalf("offering a gift voucher: the collector has no account")
+	}
+	token := h.Token(&dbmodel.User{Model: gorm.Model{ID: *collector.UserID}})
+	response := h.Do(http.MethodPost, "/gift-vouchers/offered", map[string]any{
+		"amount":          amount,
+		"recipient_email": "winner@example.com",
+		"internal_reason": "Jeu concours",
+	}, token)
+	if response.Code != http.StatusCreated {
+		h.t.Fatalf("offering a gift voucher: expected 201, got %d: %s", response.Code, response.Body)
+	}
+	var offered struct {
+		Code string `json:"code"`
+	}
+	response.JSON(h.t, &offered)
+	return offered.Code
+}
+
+// PayWithGiftVoucher books a place at the first price of the ramble, which
+// must be open to confirmation (within 3 days), for a new booker, who
+// confirms it then pays it with the gift voucher of the code, as the booker
+// does through the API. It returns the reservation and the use of the voucher.
+func (h *Harness) PayWithGiftVoucher(ramble *dbmodel.Ramble, code string) (reservationID uint, useID uint) {
+	h.t.Helper()
+
+	booker := fmt.Sprintf("booker-%d@example.com", time.Now().UnixNano())
+	response := h.Do(http.MethodPost, "/reservations", map[string]any{
+		"ramble_id":     ramble.ID,
+		"contact_email": booker,
+		"participants": []map[string]any{
+			{"first_name": "Personne", "last_name": "Dupont", "price_label": ramble.Prices[0].Label},
+		},
+	}, "")
+	if response.Code != http.StatusCreated {
+		h.t.Fatalf("reserving to pay with a gift voucher: expected 201, got %d: %s", response.Code, response.Body)
+	}
+	var created struct {
+		ID uint `json:"id"`
+	}
+	response.JSON(h.t, &created)
+
+	token := h.Login(booker)
+	if response := h.Do(http.MethodPut, fmt.Sprintf("/reservations/%d/confirm", created.ID), nil, token); response.Code != http.StatusOK {
+		h.t.Fatalf("confirming to pay with a gift voucher: expected 200, got %d: %s", response.Code, response.Body)
+	}
+	response = h.Do(http.MethodPost, fmt.Sprintf("/reservations/%d/gift-vouchers", created.ID), map[string]any{"code": code}, token)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("paying with gift voucher %s: expected 200, got %d: %s", code, response.Code, response.Body)
+	}
+	var paid struct {
+		Uses []struct {
+			ID uint `json:"id"`
+		} `json:"gift_voucher_uses"`
+	}
+	response.JSON(h.t, &paid)
+	return created.ID, paid.Uses[len(paid.Uses)-1].ID
+}
+
+// RecreditGiftVoucherUse gives back amount cents of the use of a gift voucher
+// on the reservation to the voucher, as an admin allowed to manage payments
+// does through the API.
+func (h *Harness) RecreditGiftVoucherUse(reservationID uint, useID uint, amount int64) {
+	h.t.Helper()
+
+	admin := h.Token(h.CreateUserWithPermissions(fmt.Sprintf("recrediter-%d@example.com", time.Now().UnixNano()), "manage:payments"))
+	response := h.Do(http.MethodPost, fmt.Sprintf("/reservations/%d/gift-voucher-uses/%d/recredit", reservationID, useID), map[string]any{"amount": amount}, admin)
+	if response.Code != http.StatusOK {
+		h.t.Fatalf("recrediting use %d: expected 200, got %d: %s", useID, response.Code, response.Body)
+	}
 }

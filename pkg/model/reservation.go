@@ -32,13 +32,24 @@ type Reservation struct {
 	HasMissingPrices bool                 `json:"has_missing_prices"`
 	Payments         []ReservationPayment `json:"payments"`
 	// HasSuccessfulPayment tells that an amount paid is kept (a payment succeeded
-	// and not entirely refunded): after a removal or a cancellation, the booker
-	// is invited to contact the guide for a refund.
+	// and not entirely refunded, or a gift voucher used and not entirely
+	// recredited): after a removal or a cancellation, the booker is invited to
+	// contact the guide for a refund.
 	HasSuccessfulPayment bool `json:"has_successful_payment"`
-	// AmountPaid is the amount in cents paid and kept: the payments succeeded minus their refunds.
+	// AmountPaid is the amount in cents paid and kept, by card and gift voucher:
+	// the payments succeeded minus their refunds, and the uses of gift vouchers
+	// minus what was recredited.
 	AmountPaid int64 `json:"amount_paid"`
 	// AmountDue is the amount in cents left to pay: EstimatedAmount minus AmountPaid, never below zero.
 	AmountDue int64 `json:"amount_due"`
+	// GiftVoucherUses are the amounts taken from gift vouchers to pay it.
+	GiftVoucherUses []ReservationGiftVoucherUse `json:"gift_voucher_uses"`
+	// AmountPaidByCard is the part of AmountPaid paid by card.
+	AmountPaidByCard int64 `json:"amount_paid_by_card"`
+	// AmountPaidByGiftVoucher is the part of AmountPaid paid by purchased gift vouchers.
+	AmountPaidByGiftVoucher int64 `json:"amount_paid_by_gift_voucher"`
+	// AmountPaidByOfferedVoucher is the part of AmountPaid paid by offered gift vouchers.
+	AmountPaidByOfferedVoucher int64 `json:"amount_paid_by_offered_voucher"`
 
 	Ramble *ReservationRamble `json:"ramble,omitempty"`
 } // @name Reservation
@@ -52,6 +63,22 @@ type ReservationWithPayment struct {
 	// be prepared: it is to be made later, by confirming the reservation again.
 	PaymentUnavailable bool `json:"payment_unavailable"`
 } // @name ReservationWithPayment
+
+// ReservationGiftVoucherUse is an amount taken from a gift voucher to pay a reservation.
+type ReservationGiftVoucherUse struct {
+	ID        uint      `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	// Code of the voucher, hidden but its last 4 characters, e.g. ****-****-****-PQRS.
+	Code string `json:"code"`
+	// Kind of the voucher: purchased or offered.
+	Kind string `json:"kind"`
+	// Amount in cents taken from the voucher.
+	Amount int64 `json:"amount"`
+	// RecreditedAmount is the part of Amount given back to the voucher, in cents.
+	RecreditedAmount int64 `json:"recredited_amount"`
+	// NetAmount is Amount minus RecreditedAmount, in cents.
+	NetAmount int64 `json:"net_amount"`
+} // @name ReservationGiftVoucherUse
 
 // ReservationRamble is the ramble a reservation is for.
 type ReservationRamble struct {

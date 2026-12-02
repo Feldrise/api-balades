@@ -1,0 +1,19 @@
+meta {
+  name: Cancel Payout
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{base_url}}/gift-vouchers/payouts/{{payout_id}}/cancel
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  Its collector, or an admin allowed to manage payments: cancels a payout recorded by mistake, the lines it settled being due again. 409 `payout_cancelled` when cancelled already.
+}

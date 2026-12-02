@@ -1,0 +1,33 @@
+meta {
+  name: Set Collector
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{base_url}}/gift-vouchers/collector
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+body:json {
+  {
+    "guide_id": {{guide_id}}
+  }
+}
+
+docs {
+  Designates the guide who collects the sales of gift vouchers, or none with a null guide_id. The vouchers sold so far stay the former collector's. Restricted to manage:payments.
+
+  Refused: 404 when the guide does not exist; 409 `collector_without_online_payment` when the guide has no online payment.
+}
+
+tests {
+  test("Status code is 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

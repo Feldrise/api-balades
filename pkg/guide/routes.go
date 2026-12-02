@@ -19,9 +19,9 @@ func (config *Config) Routes() *chi.Mux {
 
 	router.Get("/{id}", config.Get)
 	router.Get("/", config.GetAll)
-	router.Post("/", config.Create)
+	router.With(authentication.RequirePermission("create:user")).Post("/", config.Create)
 	router.Put("/{id}", config.Update)
-	router.Delete("/{id}", config.Delete)
+	router.With(authentication.RequirePermission("delete:user")).Delete("/{id}", config.Delete)
 	router.Put("/{id}/payment-config", config.UpdatePaymentConfig)
 	router.With(authentication.RequirePermission("create:user")).Post("/{id}/link-user", config.LinkUser)
 

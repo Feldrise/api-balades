@@ -1,0 +1,19 @@
+meta {
+  name: Get Gift Voucher
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{base_url}}/gift-vouchers/{{gift_voucher_id}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{auth_token}}
+}
+
+docs {
+  The gift voucher with its uses (reservation, ramble, guide owed, amount, recredited, net). 404 when the user does not see it.
+}

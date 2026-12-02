@@ -22,7 +22,8 @@ type SentEmail struct {
 	Template string
 	Data     any
 	// Body is the email rendered with the real template.
-	Body string
+	Body        string
+	Attachments []email.Attachment
 }
 
 // FakeEmailService records emails instead of sending them.
@@ -46,7 +47,7 @@ func NewFakeEmailService(templatesPath string) *FakeEmailService {
 	return &FakeEmailService{templatesPath: templatesPath}
 }
 
-func (s *FakeEmailService) Send(to string, subject string, templateName string, data interface{}, attachments ...string) error {
+func (s *FakeEmailService) Send(to string, subject string, templateName string, data interface{}, attachments ...email.Attachment) error {
 	body, err := email.Render(s.templatesPath, templateName, data)
 	if err != nil {
 		return err
@@ -60,11 +61,12 @@ func (s *FakeEmailService) Send(to string, subject string, templateName string, 
 	}
 
 	s.sent = append(s.sent, SentEmail{
-		To:       to,
-		Subject:  subject,
-		Template: templateName,
-		Data:     data,
-		Body:     body,
+		To:          to,
+		Subject:     subject,
+		Template:    templateName,
+		Data:        data,
+		Body:        body,
+		Attachments: attachments,
 	})
 
 	return nil

@@ -293,6 +293,20 @@ func (s *stripeService) ProcessWebhookEvent(event *stripe.Event) (*WebhookEventD
 		}
 		return data, nil
 
+	case "charge.dispute.created":
+		// The dispute carries no metadata of the payment intent.
+		var dispute stripe.Dispute
+		err := json.Unmarshal(event.Data.Raw, &dispute)
+		if err != nil {
+			return nil, fmt.Errorf("error parsing charge.dispute.created event: %v", err)
+		}
+
+		data := &WebhookEventData{EventType: string(event.Type)}
+		if dispute.PaymentIntent != nil {
+			data.PaymentIntentID = dispute.PaymentIntent.ID
+		}
+		return data, nil
+
 	default:
 		// Ignore unsupported event types
 		return nil, fmt.Errorf("unsupported event type: %s", event.Type)

@@ -1828,6 +1828,16 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "enum": [
+                            "rennes",
+                            "broceliande"
+                        ],
+                        "type": "string",
+                        "description": "Filter by zone",
+                        "name": "zone",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "Filter by location (partial match)",
                         "name": "location",
@@ -1991,7 +2001,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Update an existing ramble with the provided data",
+                "description": "Update an existing ramble with the provided data. The zone (rennes or broceliande) is required.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4488,6 +4498,13 @@ const docTemplate = `{
                 },
                 "updated_at": {
                     "type": "string"
+                },
+                "zone": {
+                    "type": "string",
+                    "enum": [
+                        "rennes",
+                        "broceliande"
+                    ]
                 }
             }
         },
@@ -4508,7 +4525,8 @@ const docTemplate = `{
                 "difficulty",
                 "prices",
                 "title",
-                "type"
+                "type",
+                "zone"
             ],
             "properties": {
                 "additional_document_base64": {
@@ -4587,6 +4605,13 @@ const docTemplate = `{
                 },
                 "type": {
                     "type": "string"
+                },
+                "zone": {
+                    "type": "string",
+                    "enum": [
+                        "rennes",
+                        "broceliande"
+                    ]
                 }
             }
         },

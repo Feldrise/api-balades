@@ -1,10 +1,52 @@
 package model
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
 )
+
+// Zone is a zone a ramble takes place in. A Zone obtained from ParseZone or
+// decoded from JSON is always one of the Zones.
+type Zone string
+
+// The zones of a ramble. Adding one needs an update of the API and of the app.
+const (
+	ZoneRennes      Zone = "rennes"
+	ZoneBroceliande Zone = "broceliande"
+)
+
+// Zones are the zones a ramble can take place in.
+var Zones = []Zone{ZoneRennes, ZoneBroceliande}
+
+// ErrInvalidZone is returned for a missing zone or a zone out of Zones.
+var ErrInvalidZone = errors.New("zone is required, one of: rennes, broceliande")
+
+// ParseZone returns the zone named by value, or ErrInvalidZone when value is
+// not one of the Zones.
+func ParseZone(value string) (Zone, error) {
+	for _, zone := range Zones {
+		if string(zone) == value {
+			return zone, nil
+		}
+	}
+	return "", ErrInvalidZone
+}
+
+// UnmarshalJSON accepts only a string naming one of the Zones.
+func (z *Zone) UnmarshalJSON(data []byte) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return ErrInvalidZone
+	}
+	zone, err := ParseZone(value)
+	if err != nil {
+		return err
+	}
+	*z = zone
+	return nil
+}
 
 type RamblePrice struct {
 	Label  string  `json:"label"`
@@ -21,6 +63,7 @@ type Ramble struct {
 	Type                   string        `json:"type"`
 	Date                   *time.Time    `json:"date,omitempty"`
 	Location               *string       `json:"location,omitempty"`
+	Zone                   Zone          `json:"zone" enums:"rennes,broceliande"`
 	MeetingPoint           *string       `json:"meeting_point,omitempty"`
 	MeetingLatitude        *float64      `json:"meeting_latitude,omitempty"`
 	MeetingLongitude       *float64      `json:"meeting_longitude,omitempty"`
@@ -54,6 +97,7 @@ type RambleCreatePayload struct {
 	Type                     *string       `json:"type" binding:"required"`
 	Date                     *time.Time    `json:"date,omitempty"`
 	Location                 *string       `json:"location,omitempty"`
+	Zone                     *Zone         `json:"zone" binding:"required" enums:"rennes,broceliande"`
 	MeetingPoint             *string       `json:"meeting_point,omitempty"`
 	MeetingLatitude          *float64      `json:"meeting_latitude,omitempty"`
 	MeetingLongitude         *float64      `json:"meeting_longitude,omitempty"`
@@ -68,9 +112,9 @@ type RambleCreatePayload struct {
 	Prices                   []RamblePrice `json:"prices" binding:"required"`
 
 	// Payment fields
-	PaymentGuideID  *uint `json:"payment_guide_id,omitempty"`
-	PaymentEnabled  *bool `json:"payment_enabled,omitempty"`
-	PaymentRequired *bool `json:"payment_required,omitempty"`
+	PaymentGuideID  *uint      `json:"payment_guide_id,omitempty"`
+	PaymentEnabled  *bool      `json:"payment_enabled,omitempty"`
+	PaymentRequired *bool      `json:"payment_required,omitempty"`
 	PublishedAt     *time.Time `json:"published_at,omitempty"`
 	IsDraft         *bool      `json:"is_draft,omitempty"`
 } // @name RambleCreatePayload
@@ -86,6 +130,10 @@ func (rb *RambleCreatePayload) Bind(r *http.Request) error {
 
 	if rb.Difficulty == nil {
 		return errors.New("difficulty is required")
+	}
+
+	if rb.Zone == nil {
+		return ErrInvalidZone
 	}
 
 	if len(rb.Prices) == 0 {

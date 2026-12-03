@@ -39,7 +39,7 @@ func TestSchedulerSendsASingleConfirmationRequestToTheBookerThreeDaysBefore(t *t
 	if sent[0].To != "alice@example.com" {
 		t.Errorf("expected the request to go to the booker, got %q", sent[0].To)
 	}
-	link := fmt.Sprintf("https://app.balade.test/mes-reservations/%d", created.ID)
+	link := fmt.Sprintf("https://app.balade.test/mes-reservations/%d/confirmer", created.ID)
 	for _, expected := range []string{link, "Balade bientôt"} {
 		if !strings.Contains(sent[0].Body, expected) {
 			t.Errorf("expected the request to contain %q", expected)

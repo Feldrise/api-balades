@@ -112,7 +112,7 @@ func (config *Config) sendConfirmationRequest(reservation *dbmodel.Reservation, 
 		Date:                 email.FormatDate(reservation.Ramble.Date),
 		Location:             formatLocation(reservation.Ramble.Location),
 		ConfirmationDeadline: email.FormatDate(&deadline),
-		ReservationURL:       fmt.Sprintf("%s/mes-reservations/%d", config.ApplicationURL, reservation.ID),
+		ConfirmationURL:      fmt.Sprintf("%s/mes-reservations/%d/confirmer", config.ApplicationURL, reservation.ID),
 		HasMissingPrices:     reservation.HasMissingPrices(),
 	}
 

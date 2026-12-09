@@ -1603,6 +1603,7 @@ const docTemplate = `{
                     }
                 }
             }
+        },
         "/newsletter/subscriptions": {
             "post": {
                 "description": "Hands the email to MailPoet, on the showcase site, which emails it a confirmation before subscribing it. An email subscribed already is no error (public)",
@@ -1651,7 +1652,6 @@ const docTemplate = `{
                     }
                 }
             }
-        },
         },
         "/payments/webhook": {
             "post": {
@@ -3969,11 +3969,11 @@ const docTemplate = `{
                 },
                 "message": {
                     "description": "Message is the personal message of the buyer, printed on the voucher, up to 300 characters.",
+                    "type": "string"
                 },
                 "newsletter": {
                     "description": "Newsletter subscribes the buyer to the newsletter once the payment succeeds, false by default.",
                     "type": "boolean"
-                    "type": "string"
                 }
             }
         },
@@ -4198,6 +4198,7 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
         "NewsletterSubscriptionPayload": {
             "type": "object",
             "properties": {
@@ -4206,7 +4207,6 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
-        },
         },
         "Participant": {
             "type": "object",

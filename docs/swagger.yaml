@@ -2384,16 +2384,6 @@ paths:
           schema:
             type: string
       summary: Update payment configuration for the current guide
-  /payments/{id}:
-    get:
-      description: Get payment details by ID, for the booker of its reservation or
-        authorized staff
-      parameters:
-      - description: Payment ID
-        in: path
-        name: id
-        required: true
-        type: integer
   /newsletter/subscriptions:
     post:
       consumes:
@@ -2430,6 +2420,16 @@ paths:
       summary: Subscribe to the newsletter
       tags:
       - newsletter
+  /payments/{id}:
+    get:
+      description: Get payment details by ID, for the booker of its reservation or
+        authorized staff
+      parameters:
+      - description: Payment ID
+        in: path
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:

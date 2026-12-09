@@ -23,6 +23,13 @@ connectionString: "postgres://balade:POSTGRES_PASSWORD_PLACEHOLDER@balade-db:543
 openai:
   apiKey: "OPENAI_API_KEY_PLACEHOLDER"
 
+# Newsletter: the REST route of the balade-newsletter WordPress plugin of
+# baladeecologique.com and the secret shared with it. Left empty, the newsletter
+# is disabled and its subscriptions answer 503.
+newsletter:
+  url: "NEWSLETTER_URL_PLACEHOLDER"
+  secret: "NEWSLETTER_SECRET_PLACEHOLDER"
+
 emailCredentials:
   host: "EMAIL_HOST_PLACEHOLDER"
   port: EMAIL_PORT_PLACEHOLDER

@@ -110,6 +110,8 @@ jobs:
             sed -i "s|EMAIL_PORT_PLACEHOLDER|${{ secrets.EMAIL_PORT }}|g" config.prod.yml
             sed -i "s|EMAIL_EMAIL_PLACEHOLDER|${{ secrets.EMAIL_EMAIL }}|g" config.prod.yml
             sed -i "s|EMAIL_PASSWORD_PLACEHOLDER|${{ secrets.EMAIL_PASSWORD }}|g" config.prod.yml
+            sed -i "s|NEWSLETTER_URL_PLACEHOLDER|${{ secrets.NEWSLETTER_URL }}|g" config.prod.yml
+            sed -i "s|NEWSLETTER_SECRET_PLACEHOLDER|${{ secrets.NEWSLETTER_SECRET }}|g" config.prod.yml
 
             if docker compose -f docker-compose.prod.yml ps | grep -q "balade-db.*Up"; then
               docker compose -f docker-compose.prod.yml exec -T balade-db \

@@ -105,6 +105,7 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 		Code:            printable.Code,
 		ExpiresAt:       email.FormatDay(voucher.ExpiresAt),
 		BalanceURL:      balanceURL(s.applicationURL),
+		NewsletterURL:   newsletterURL(s.applicationURL),
 	}
 	attachment := email.Attachment{
 		Name:        "bon-cadeau-balade-ecologique.pdf",
@@ -120,6 +121,12 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 // balanceURL is the page of the application where a voucher is looked up.
 func balanceURL(applicationURL string) string {
 	return applicationURL + "/bon-cadeau/solde"
+}
+
+// newsletterURL is the form subscribing to the newsletter, on the page of the
+// application where a voucher is looked up.
+func newsletterURL(applicationURL string) string {
+	return balanceURL(applicationURL) + "#newsletter"
 }
 
 // CancelForPayment cancels the voucher bought by the payment, if any, with the

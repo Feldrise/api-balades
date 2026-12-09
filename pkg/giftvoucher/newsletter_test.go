@@ -3,6 +3,8 @@ package giftvoucher_test
 import (
 	"net/http"
 	"slices"
+	"regexp"
+	"strings"
 	"testing"
 
 	"feldrise.com/balade/pkg/testharness"
@@ -93,4 +95,27 @@ func TestTheVoucherIsIssuedAndEmailedEvenWhenTheSubscriptionFails(t *testing.T) 
 	if subscribed := h.Newsletter.Subscribed(); len(subscribed) != 0 {
 		t.Errorf("expected the failed subscription not retried, got %v", subscribed)
 	}
+}
+
+func TestTheVoucherEmailInvitesToSubscribeToTheNewsletter(t *testing.T) {
+	h := testharness.New(t)
+	collector := designateCollector(t, h, "vera@example.com")
+	buy(t, h, collector, aliceBuys(5000))
+
+	body := h.Emails.SentWithTemplate("gift_voucher")[0].Body
+	invitation := "Les balades sont publiées au fil de l'année, au moins un mois à l'avance : inscrivez-vous à la newsletter pour être prévenu"
+	if !strings.Contains(visibleText(body), invitation) {
+		t.Errorf("expected the invitation to the newsletter in the email, got %s", body)
+	}
+	if !strings.Contains(body, `href="https://app.balade.test/bon-cadeau/solde#newsletter"`) {
+		t.Errorf("expected a link to the subscription in the email, got %s", body)
+	}
+}
+
+var htmlTag = regexp.MustCompile(`<[^>]*>`)
+
+// visibleText returns the text of the HTML, without its tags and with its
+// spaces collapsed.
+func visibleText(html string) string {
+	return strings.Join(strings.Fields(htmlTag.ReplaceAllString(html, " ")), " ")
 }

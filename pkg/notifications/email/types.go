@@ -102,6 +102,8 @@ type GiftVoucherData struct {
 	ExpiresAt string
 	// BalanceURL is the page where the balance of the voucher is looked up.
 	BalanceURL string
+	// NewsletterURL is where one subscribes to the newsletter announcing the rambles.
+	NewsletterURL string
 }
 
 // Service

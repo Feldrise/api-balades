@@ -37,6 +37,8 @@ type GiftVoucherPurchasePayload struct {
 	BeneficiaryName *string `json:"beneficiary_name,omitempty"`
 	// Message is the personal message of the buyer, printed on the voucher, up to 300 characters.
 	Message *string `json:"message,omitempty"`
+	// Newsletter subscribes the buyer to the newsletter once the payment succeeds, false by default.
+	Newsletter bool `json:"newsletter,omitempty"`
 } // @name GiftVoucherPurchasePayload
 
 func (p *GiftVoucherPurchasePayload) Bind(r *http.Request) error {

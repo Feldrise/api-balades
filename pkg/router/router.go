@@ -8,6 +8,7 @@ import (
 	"feldrise.com/balade/pkg/giftvoucher"
 	"feldrise.com/balade/pkg/guide"
 	apimiddleware "feldrise.com/balade/pkg/middleware"
+	"feldrise.com/balade/pkg/newsletter"
 	"feldrise.com/balade/pkg/payment"
 	"feldrise.com/balade/pkg/ramble"
 	"feldrise.com/balade/pkg/reservation"
@@ -43,6 +44,7 @@ func New(configuration *config.Config) *chi.Mux {
 		r.Mount("/reservations", reservation.New(configuration).Routes())
 		r.Mount("/payments", payment.Routes(configuration))
 		r.Mount("/gift-vouchers", giftvoucher.New(configuration).Routes())
+		r.Mount("/newsletter", newsletter.New(configuration).Routes())
 	})
 
 	fs := http.FileServer(http.Dir(configuration.Constants.DataPath + "/uploads"))

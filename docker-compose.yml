@@ -23,6 +23,9 @@ services:
   #     EMAIL_PORT: "1025"
   #     EMAIL_EMAIL: "contact@balade.local"
   #     EMAIL_PASSWORD: "dev-password"
+  #     # Optional: without them, the newsletter is disabled.
+  #     NEWSLETTER_URL: "https://baladeecologique.com/wp-json/balade-newsletter/v1/subscriptions"
+  #     NEWSLETTER_SECRET: "dev-newsletter-secret"
   #   volumes:
   #     - api_uploads:/app/uploads
   #   ports:

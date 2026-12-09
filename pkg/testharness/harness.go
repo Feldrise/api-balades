@@ -1,5 +1,5 @@
 // Package testharness runs the complete API router against a Postgres test
-// database, with fake email, Stripe and clock, so that tests exercise the API
+// database, with fake email, Stripe, newsletter and clock, so that tests exercise the API
 // only through HTTP.
 package testharness
 
@@ -20,6 +20,7 @@ import (
 	"feldrise.com/balade/config"
 	"feldrise.com/balade/database"
 	"feldrise.com/balade/database/dbmodel"
+	"feldrise.com/balade/pkg/notifications/newsletter"
 	"feldrise.com/balade/pkg/router"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -58,9 +59,10 @@ type Harness struct {
 	Config *config.Config
 	Router http.Handler
 
-	Emails *FakeEmailService
-	Stripe *FakeStripeService
-	Clock  *FakeClock
+	Emails     *FakeEmailService
+	Stripe     *FakeStripeService
+	Newsletter *FakeNewsletterService
+	Clock      *FakeClock
 }
 
 // Option changes the API run by the harness.
@@ -71,6 +73,14 @@ type Option func(services *config.Services)
 func WithPaymentTimeouts(timeouts dbmodel.PaymentTimeouts) Option {
 	return func(services *config.Services) {
 		services.PaymentTimeouts = timeouts
+	}
+}
+
+// WithNewsletterSettings runs the API with the real newsletter service of
+// these settings rather than the fake, such as none to disable the newsletter.
+func WithNewsletterSettings(settings newsletter.Settings) Option {
+	return func(services *config.Services) {
+		services.NewsletterService = newsletter.NewNewsletterService(settings)
 	}
 }
 
@@ -94,6 +104,7 @@ func New(t *testing.T, options ...Option) *Harness {
 
 	emails := NewFakeEmailService(TemplatesPath())
 	stripe := NewFakeStripeService()
+	subscriptions := NewFakeNewsletterService()
 	clock := NewFakeClock()
 
 	constants := config.Constants{
@@ -102,9 +113,10 @@ func New(t *testing.T, options ...Option) *Harness {
 		ApplicationURL: applicationURL,
 	}
 	services := config.Services{
-		EmailService:  emails,
-		StripeService: stripe,
-		Clock:         clock,
+		EmailService:      emails,
+		StripeService:     stripe,
+		NewsletterService: subscriptions,
+		Clock:             clock,
 	}
 	for _, option := range options {
 		option(&services)
@@ -112,13 +124,14 @@ func New(t *testing.T, options ...Option) *Harness {
 	configuration := config.Build(constants, db, services)
 
 	return &Harness{
-		t:      t,
-		DB:     db,
-		Config: configuration,
-		Router: router.New(configuration),
-		Emails: emails,
-		Stripe: stripe,
-		Clock:  clock,
+		t:          t,
+		DB:         db,
+		Config:     configuration,
+		Router:     router.New(configuration),
+		Emails:     emails,
+		Stripe:     stripe,
+		Newsletter: subscriptions,
+		Clock:      clock,
 	}
 }
 

@@ -14,6 +14,7 @@ type purchasePayload struct {
 	Amount          int64  `json:"amount"`
 	BeneficiaryName string `json:"beneficiary_name,omitempty"`
 	Message         string `json:"message,omitempty"`
+	Newsletter      bool   `json:"newsletter,omitempty"`
 }
 
 type paymentToMake struct {

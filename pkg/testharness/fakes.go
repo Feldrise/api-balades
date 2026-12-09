@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"feldrise.com/balade/pkg/notifications/email"
+	"feldrise.com/balade/pkg/notifications/newsletter"
 	"feldrise.com/balade/pkg/payments/stripe"
 	stripego "github.com/stripe/stripe-go/v83"
 )
@@ -90,6 +91,47 @@ func (s *FakeEmailService) SentWithTemplate(templateName string) []SentEmail {
 	}
 	return result
 }
+
+// FakeNewsletterService records the emails subscribed instead of handing them
+// to the WordPress plugin.
+type FakeNewsletterService struct {
+	mu         sync.Mutex
+	subscribed []string
+	failing    bool
+}
+
+func NewFakeNewsletterService() *FakeNewsletterService {
+	return &FakeNewsletterService{}
+}
+
+// SetFailing makes the subscriptions fail, as when the showcase site is down.
+func (s *FakeNewsletterService) SetFailing(failing bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.failing = failing
+}
+
+func (s *FakeNewsletterService) Subscribe(ctx context.Context, address string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.failing {
+		return errors.New("the showcase site is down")
+	}
+	s.subscribed = append(s.subscribed, address)
+	return nil
+}
+
+// Subscribed returns the emails subscribed so far, once per subscription.
+func (s *FakeNewsletterService) Subscribed() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return append([]string(nil), s.subscribed...)
+}
+
+var _ newsletter.NewsletterService = (*FakeNewsletterService)(nil)
 
 // CreatedPaymentIntent is a payment intent recorded by FakeStripeService.
 type CreatedPaymentIntent struct {

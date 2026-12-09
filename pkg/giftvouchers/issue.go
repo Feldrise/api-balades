@@ -1,6 +1,7 @@
 package giftvouchers
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -23,8 +24,13 @@ func expiryOf(issuedAt time.Time) time.Time {
 // meant to be called whenever the payment is known paid: the voucher is issued
 // once, and emailed once, however often it is called. It does nothing when the
 // payment is not the purchase of a voucher. It fails while the email cannot be
-// sent, so that it is called again.
+// sent, so that it is called again. When the buyer asked for it, it subscribes
+// the buyer to the newsletter once, as the voucher is issued; a failure to
+// subscribe is only logged, never retried.
 func (s *Service) IssueForPayment(paymentID uint) error {
+	// subscribe is the email to subscribe to the newsletter, when the voucher
+	// is issued by this call for a buyer who asked for it.
+	var subscribe string
 	voucher, err := s.vouchers.IssueForPayment(paymentID, func(payment *dbmodel.Payment, purchase *dbmodel.GiftVoucherPurchase) (*dbmodel.GiftVoucher, error) {
 		// A payment refunded, even in part, or disputed, before its success
 		// was received buys no voucher.
@@ -36,6 +42,9 @@ func (s *Service) IssueForPayment(paymentID uint) error {
 			return nil, fmt.Errorf("failed to generate a code: %w", err)
 		}
 		issuedAt := s.clock.Now()
+		if purchase.Newsletter {
+			subscribe = payment.PayerEmail
+		}
 		return &dbmodel.GiftVoucher{
 			Code:          code,
 			Kind:          dbmodel.GiftVoucherKindPurchased,
@@ -58,8 +67,21 @@ func (s *Service) IssueForPayment(paymentID uint) error {
 	if voucher == nil {
 		return nil
 	}
+	if subscribe != "" {
+		s.subscribeBuyer(paymentID, subscribe)
+	}
 
 	return s.vouchers.SendEmailOnce(voucher.ID, s.clock.Now(), s.sendVoucher)
+}
+
+// subscribeBuyer subscribes the buyer of the voucher paid by the payment to
+// the newsletter. The voucher never depends on it: a failure is only logged.
+func (s *Service) subscribeBuyer(paymentID uint, address string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.newsletter.Subscribe(ctx, address); err != nil {
+		log.Printf("Error subscribing the buyer of the gift voucher of payment %d to the newsletter: %s", paymentID, err)
+	}
 }
 
 // sendVoucher emails the voucher, with its code and the printable voucher.
@@ -83,6 +105,7 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 		Code:            printable.Code,
 		ExpiresAt:       email.FormatDay(voucher.ExpiresAt),
 		BalanceURL:      balanceURL(s.applicationURL),
+		NewsletterURL:   newsletterURL(s.applicationURL),
 	}
 	attachment := email.Attachment{
 		Name:        "bon-cadeau-balade-ecologique.pdf",
@@ -98,6 +121,12 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 // balanceURL is the page of the application where a voucher is looked up.
 func balanceURL(applicationURL string) string {
 	return applicationURL + "/bon-cadeau/solde"
+}
+
+// newsletterURL is the form subscribing to the newsletter, on the page of the
+// application where a voucher is looked up.
+func newsletterURL(applicationURL string) string {
+	return balanceURL(applicationURL) + "#newsletter"
 }
 
 // CancelForPayment cancels the voucher bought by the payment, if any, with the

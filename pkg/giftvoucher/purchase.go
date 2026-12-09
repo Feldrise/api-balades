@@ -32,7 +32,7 @@ func (config *Config) GetAvailability(w http.ResponseWriter, r *http.Request) {
 
 // Purchase prepares the payment of a gift voucher
 // @Summary Buy a gift voucher
-// @Description Prepares the card payment of a gift voucher on the Stripe of the collector, without account. The voucher is issued, and emailed to the buyer with its code and a printable PDF, once the payment succeeds (public)
+// @Description Prepares the card payment of a gift voucher on the Stripe of the collector, without account. The voucher is issued, and emailed to the buyer with its code and a printable PDF, once the payment succeeds; the buyer is then subscribed to the newsletter if asked (public)
 // @Tags gift-vouchers
 // @Accept json
 // @Produce json
@@ -64,6 +64,7 @@ func (config *Config) Purchase(w http.ResponseWriter, r *http.Request) {
 		Amount:          payload.Amount,
 		BeneficiaryName: payload.BeneficiaryName,
 		Message:         payload.Message,
+		Newsletter:      payload.Newsletter,
 	})
 	switch {
 	case stderrors.Is(err, giftvouchers.ErrInvalidAmount):

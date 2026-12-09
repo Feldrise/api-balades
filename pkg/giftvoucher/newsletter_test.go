@@ -2,8 +2,8 @@ package giftvoucher_test
 
 import (
 	"net/http"
-	"slices"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 

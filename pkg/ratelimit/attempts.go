@@ -40,7 +40,27 @@ func (l *AttemptLimiter) RecordFailure(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	l.record(key, l.clock.Now())
+}
+
+// Admit records an attempt of the key and tells whether it may go on, in one
+// step: for attempts that count whatever their outcome, it keeps concurrent
+// attempts near the limit from all passing a separate Blocked check. A refused
+// attempt is not recorded.
+func (l *AttemptLimiter) Admit(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
 	now := l.clock.Now()
+	if len(l.recent(key, now)) >= l.limit {
+		return false
+	}
+	l.record(key, now)
+	return true
+}
+
+// record records an attempt of the key at now. The caller holds the lock.
+func (l *AttemptLimiter) record(key string, now time.Time) {
 	l.failures[key] = append(l.recent(key, now), now)
 
 	// Forgets, from time to time, the keys that no longer failed lately.

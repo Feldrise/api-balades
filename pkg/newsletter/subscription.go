@@ -39,13 +39,12 @@ func (config *Config) Subscribe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	client := "ip:" + ratelimit.ClientIP(r)
-	if config.NewsletterSubscriptions.Blocked(client) {
+	// Every subscription handed to MailPoet counts, whether it succeeds or not:
+	// each may send a confirmation email.
+	if !config.NewsletterSubscriptions.Admit(client) {
 		render.Render(w, r, errors.ErrBusiness(http.StatusTooManyRequests, "too_many_attempts", "too many subscriptions were made lately, try again later"))
 		return
 	}
-	// Every subscription handed to MailPoet counts, whether it succeeds or not:
-	// each may send a confirmation email.
-	config.NewsletterSubscriptions.RecordFailure(client)
 
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()

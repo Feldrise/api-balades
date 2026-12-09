@@ -10,6 +10,7 @@ import (
 	"feldrise.com/balade/pkg/clock"
 	"feldrise.com/balade/pkg/giftvouchers"
 	"feldrise.com/balade/pkg/notifications/email"
+	"feldrise.com/balade/pkg/notifications/newsletter"
 	"feldrise.com/balade/pkg/payments"
 	"feldrise.com/balade/pkg/payments/receipt"
 	"feldrise.com/balade/pkg/payments/stripe"
@@ -46,6 +47,13 @@ type Constants struct {
 		Password string `yaml:"password"`
 	} `yaml:"emailCredentials"`
 
+	// Newsletter, through the balade-newsletter WordPress plugin of the
+	// showcase site. Without both, the newsletter is disabled.
+	Newsletter struct {
+		URL    string `yaml:"url"`
+		Secret string `yaml:"secret"`
+	} `yaml:"newsletter"`
+
 	// Database
 	ConnectionString string `yaml:"connectionString"`
 }
@@ -65,6 +73,7 @@ type Config struct {
 
 	// Services
 	EmailService       email.EmailService
+	NewsletterService  newsletter.NewsletterService
 	PaymentService     payments.PaymentService
 	GiftVoucherService *giftvouchers.Service
 	Clock              clock.Clock
@@ -76,6 +85,10 @@ type Config struct {
 	// GiftVoucherPurchases counts the purchases of gift vouchers started by
 	// each client, each a Stripe payment, to refuse a client starting too many.
 	GiftVoucherPurchases *ratelimit.AttemptLimiter
+
+	// NewsletterSubscriptions counts the subscriptions to the newsletter
+	// handed to MailPoet for each client, to refuse a client flooding it.
+	NewsletterSubscriptions *ratelimit.AttemptLimiter
 }
 
 // A client trying giftVoucherAttemptsLimit unknown codes of gift vouchers
@@ -94,11 +107,21 @@ const (
 	giftVoucherPurchasesWindow = time.Hour
 )
 
+// A client subscribing newsletterSubscriptionsLimit emails to the newsletter
+// within newsletterSubscriptionsWindow is refused until the oldest is older.
+// Each subscription makes MailPoet send a confirmation email: a household
+// subscribing its members stays below, a script stops at 120 a day per address.
+const (
+	newsletterSubscriptionsLimit  = 5
+	newsletterSubscriptionsWindow = time.Hour
+)
+
 // Services are the external dependencies of the API, replaced by fakes in tests.
 type Services struct {
-	EmailService  email.EmailService
-	StripeService stripe.StripeService
-	Clock         clock.Clock
+	EmailService      email.EmailService
+	StripeService     stripe.StripeService
+	NewsletterService newsletter.NewsletterService
+	Clock             clock.Clock
 	// PaymentTimeouts are shortened by tests, zero in production.
 	PaymentTimeouts dbmodel.PaymentTimeouts
 }
@@ -152,6 +175,9 @@ func initViperEnv() error {
 	viper.SetDefault("emailCredentials.email", os.Getenv("EMAIL_EMAIL"))
 	viper.SetDefault("emailCredentials.password", os.Getenv("EMAIL_PASSWORD"))
 	viper.SetDefault("connectionString", os.Getenv("CONNECTION_STRING"))
+	// Optional: without them, the newsletter is disabled.
+	viper.SetDefault("newsletter.url", os.Getenv("NEWSLETTER_URL"))
+	viper.SetDefault("newsletter.secret", os.Getenv("NEWSLETTER_SECRET"))
 
 	return nil
 }
@@ -185,7 +211,11 @@ func New() (*Config, error) {
 			},
 		),
 		StripeService: stripe.NewStripeService(),
-		Clock:         clock.Real(),
+		NewsletterService: newsletter.NewNewsletterService(newsletter.Settings{
+			URL:    constants.Newsletter.URL,
+			Secret: constants.Newsletter.Secret,
+		}),
+		Clock: clock.Real(),
 	}
 
 	return Build(constants, databaseSession, services), nil
@@ -205,9 +235,11 @@ func Build(constants Constants, databaseSession *gorm.DB, services Services) *Co
 	config.GiftVoucherRepository = dbmodel.NewGiftVoucherRepository(databaseSession)
 
 	config.EmailService = services.EmailService
+	config.NewsletterService = services.NewsletterService
 	config.Clock = services.Clock
 	config.GiftVoucherAttempts = ratelimit.NewAttemptLimiter(services.Clock, giftVoucherAttemptsLimit, giftVoucherAttemptsWindow)
 	config.GiftVoucherPurchases = ratelimit.NewAttemptLimiter(services.Clock, giftVoucherPurchasesLimit, giftVoucherPurchasesWindow)
+	config.NewsletterSubscriptions = ratelimit.NewAttemptLimiter(services.Clock, newsletterSubscriptionsLimit, newsletterSubscriptionsWindow)
 
 	// Payment Service
 	encryptionService := security.NewEncryptionService(constants.JWTSecret)

@@ -249,6 +249,7 @@ func Build(constants Constants, databaseSession *gorm.DB, services Services) *Co
 		services.StripeService,
 		encryptionService,
 		services.EmailService,
+		services.NewsletterService,
 		services.Clock,
 		constants.ApplicationURL,
 	)

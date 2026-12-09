@@ -13,6 +13,7 @@ import (
 	"feldrise.com/balade/pkg/clock"
 	"feldrise.com/balade/pkg/model"
 	"feldrise.com/balade/pkg/notifications/email"
+	"feldrise.com/balade/pkg/notifications/newsletter"
 	"feldrise.com/balade/pkg/payments"
 	"feldrise.com/balade/pkg/payments/stripe"
 	"feldrise.com/balade/pkg/security"
@@ -42,6 +43,7 @@ type Service struct {
 	stripe     stripe.StripeService
 	encryption security.EncryptionService
 	emails     email.EmailService
+	newsletter newsletter.NewsletterService
 	clock      clock.Clock
 	// applicationURL is the address of the application, printed on the vouchers.
 	applicationURL string
@@ -53,6 +55,7 @@ func NewService(
 	stripeService stripe.StripeService,
 	encryption security.EncryptionService,
 	emails email.EmailService,
+	newsletterService newsletter.NewsletterService,
 	clock clock.Clock,
 	applicationURL string,
 ) *Service {
@@ -62,6 +65,7 @@ func NewService(
 		stripe:         stripeService,
 		encryption:     encryption,
 		emails:         emails,
+		newsletter:     newsletterService,
 		clock:          clock,
 		applicationURL: applicationURL,
 	}
@@ -121,6 +125,8 @@ type Purchase struct {
 	Amount          int64 // in cents
 	BeneficiaryName *string
 	Message         *string
+	// Newsletter subscribes the buyer to the newsletter once the voucher is paid.
+	Newsletter bool
 }
 
 // Purchase prepares the payment of a gift voucher on the Stripe of the
@@ -170,6 +176,7 @@ func (s *Service) Purchase(ctx context.Context, purchase Purchase) (*model.Payme
 	err = s.vouchers.CreatePurchase(payment, &dbmodel.GiftVoucherPurchase{
 		BeneficiaryName: purchase.BeneficiaryName,
 		Message:         purchase.Message,
+		Newsletter:      purchase.Newsletter,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to record the purchase: %w", err)

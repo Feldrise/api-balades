@@ -73,6 +73,9 @@ type GiftVoucherPurchase struct {
 	Payment         Payment `gorm:"foreignKey:PaymentID"`
 	BeneficiaryName *string
 	Message         *string
+	// Newsletter tells that the buyer asked to be subscribed to the newsletter
+	// once the voucher is paid.
+	Newsletter bool `gorm:"not null;default:false"`
 }
 
 // GiftVoucherSetting holds, in a single row, the settings of the gift vouchers.

@@ -873,7 +873,7 @@ const docTemplate = `{
         },
         "/gift-vouchers/purchases": {
             "post": {
-                "description": "Prepares the card payment of a gift voucher on the Stripe of the collector, without account. The voucher is issued, and emailed to the buyer with its code and a printable PDF, once the payment succeeds (public)",
+                "description": "Prepares the card payment of a gift voucher on the Stripe of the collector, without account. The voucher is issued, and emailed to the buyer with its code and a printable PDF, once the payment succeeds; the buyer is then subscribed to the newsletter if asked (public)",
                 "consumes": [
                     "application/json"
                 ],
@@ -1603,6 +1603,55 @@ const docTemplate = `{
                     }
                 }
             }
+        "/newsletter/subscriptions": {
+            "post": {
+                "description": "Hands the email to MailPoet, on the showcase site, which emails it a confirmation before subscribing it. An email subscribed already is no error (public)",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "newsletter"
+                ],
+                "summary": "Subscribe to the newsletter",
+                "parameters": [
+                    {
+                        "description": "Subscription",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/NewsletterSubscriptionPayload"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted"
+                    },
+                    "400": {
+                        "description": "reason: invalid_email",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "reason: too_many_attempts (too many subscriptions from the address lately)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "reason: newsletter_unavailable (not configured, or the showcase site failed)",
+                        "schema": {
+                            "$ref": "#/definitions/ErrResponse"
+                        }
+                    }
+                }
+            }
+        },
         },
         "/payments/webhook": {
             "post": {
@@ -3920,6 +3969,10 @@ const docTemplate = `{
                 },
                 "message": {
                     "description": "Message is the personal message of the buyer, printed on the voucher, up to 300 characters.",
+                },
+                "newsletter": {
+                    "description": "Newsletter subscribes the buyer to the newsletter once the payment succeeds, false by default.",
+                    "type": "boolean"
                     "type": "string"
                 }
             }
@@ -4145,6 +4198,15 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        "NewsletterSubscriptionPayload": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "description": "Email is subscribed once confirmed from the email MailPoet sends it.",
+                    "type": "string"
+                }
+            }
+        },
         },
         "Participant": {
             "type": "object",

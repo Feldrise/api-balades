@@ -1,0 +1,29 @@
+meta {
+  name: Subscribe To Newsletter
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{base_url}}/newsletter/subscriptions
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "alice@example.com"
+  }
+}
+
+docs {
+  Hands the email to MailPoet on baladeecologique.com, through the balade-newsletter WordPress plugin. MailPoet emails it a confirmation before subscribing it; an email subscribed already is no error. Public.
+
+  Refused: 400 `invalid_email`; 429 `too_many_attempts` after 5 subscriptions within an hour from the same address; 503 `newsletter_unavailable` when the API is not configured for the newsletter (`newsletter.url` and `newsletter.secret`, or NEWSLETTER_URL and NEWSLETTER_SECRET) or the showcase site fails.
+}
+
+tests {
+  test("Status code is 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+}

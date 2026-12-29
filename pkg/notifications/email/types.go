@@ -10,14 +10,16 @@ type AuthenticationData struct {
 
 type ReservationConfirmationData struct {
 	Title    string
-	Date     string
+	Date     Moment
 	Location string
 	// Status is pending, confirmed, waiting_list or cancelled.
 	Status string
 	// Change is empty for a new reservation, or participants_added,
 	// participants_removed, promoted (left the waiting list) or status_updated
 	// (set by an admin).
-	Change       string
+	Change string
+	// Headline tells what happened, empty for a new reservation with its places.
+	Headline     string
 	Participants []ReservationParticipantInfo
 	// HasPrices tells whether the ramble has prices, so an estimated amount.
 	HasPrices bool
@@ -42,9 +44,9 @@ type EventConfirmationRequestData struct {
 	FirstName            string
 	LastName             string
 	Title                string
-	Date                 string
+	Date                 Moment
 	Location             string
-	ConfirmationDeadline string
+	ConfirmationDeadline Moment
 	// ConfirmationURL is the page of the app where the booker confirms the reservation.
 	ConfirmationURL string
 	// HasMissingPrices tells that a participant's price is unknown, so that it
@@ -53,12 +55,15 @@ type EventConfirmationRequestData struct {
 }
 
 type RambleCancellationData struct {
-	FirstName          string
-	LastName           string
-	Title              string
-	Date               string
-	Location           string
+	FirstName string
+	LastName  string
+	Title     string
+	Date      Moment
+	Location  string
+	// CancellationReason is empty when none was given.
 	CancellationReason string
+	// RamblesURL is the page of the app listing the rambles.
+	RamblesURL string
 }
 
 // PaymentConfirmationData is the email telling the booker that the
@@ -66,7 +71,7 @@ type RambleCancellationData struct {
 // "18,50 €".
 type PaymentConfirmationData struct {
 	Title    string
-	Date     string
+	Date     Moment
 	Location string
 	// Amount is the amount of the reservation, all paid.
 	Amount string
@@ -80,13 +85,12 @@ type PaymentConfirmationData struct {
 type GiftVoucherUseInfo struct {
 	// Kind is « Bon cadeau » or « Bon offert ».
 	Kind string
-	// Code is hidden but its last 4 characters.
+	// Code is hidden but its last 4 characters, e.g. « ••••5678 ».
 	Code   string
 	Amount string
 }
 
-// GiftVoucherData is the email of a gift voucher, with its code. Its free
-// texts are written by the buyer: the template escapes them.
+// GiftVoucherData is the email of a gift voucher, with its code.
 type GiftVoucherData struct {
 	// Offered tells that the voucher is offered by the collector, emailed to
 	// its recipient rather than to a buyer.
@@ -94,7 +98,7 @@ type GiftVoucherData struct {
 	BuyerName       string
 	BeneficiaryName string
 	Message         string
-	// Amount is formatted, e.g. "50,00 €".
+	// Amount is formatted, e.g. "50 €".
 	Amount string
 	// Code is displayed in groups separated by dashes.
 	Code string

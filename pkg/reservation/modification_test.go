@@ -2,6 +2,7 @@ package reservation_test
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"testing"
@@ -55,7 +56,7 @@ func TestBookerAddsParticipantsToAPendingReservation(t *testing.T) {
 	if len(sent) != 2 || sent[1].To != "alice@example.com" {
 		t.Fatalf("expected a second summary email to the booker, got %+v", sent)
 	}
-	for _, expected := range []string{"Zoé Martin", "31,00 €", "Participants ajoutés"} {
+	for _, expected := range []string{"Zoé Martin", "31 €", "Participants ajoutés"} {
 		if !strings.Contains(sent[1].Body, expected) {
 			t.Errorf("expected the summary email to contain %q", expected)
 		}
@@ -292,7 +293,7 @@ func TestCancellationAdmitsTheWaitingReservationsThatFitEntirely(t *testing.T) {
 
 	var told []string
 	for _, sent := range h.Emails.SentWithTemplate("reservation_confirmation") {
-		if strings.Contains(sent.Body, "Une place s'est libérée") {
+		if strings.Contains(html.UnescapeString(sent.Body), "Une place s'est libérée") {
 			told = append(told, sent.To)
 		}
 	}
@@ -544,7 +545,7 @@ func TestRaisingTheCapacityOfARambleAdmitsTheWaitingList(t *testing.T) {
 		t.Errorf("expected carol's reservation to keep waiting, got %q", got.Status)
 	}
 	sent := h.Emails.SentWithTemplate("reservation_confirmation")
-	if last := sent[len(sent)-1]; last.To != "bob@example.com" || !strings.Contains(last.Subject, "Place disponible") {
+	if last := sent[len(sent)-1]; last.To != "bob@example.com" || !strings.HasPrefix(last.Subject, "Une place s'est libérée") {
 		t.Errorf("expected bob to be told a place is available, got %q to %q", last.Subject, last.To)
 	}
 
@@ -570,7 +571,7 @@ func TestWaitingListOfACancelledRambleIsNeverPromoted(t *testing.T) {
 		t.Errorf("expected bob to stay in waiting list on the cancelled ramble, got %q", got.Status)
 	}
 	for _, sent := range h.Emails.Sent() {
-		if sent.To == "bob@example.com" && strings.HasPrefix(sent.Subject, "Place disponible") {
+		if sent.To == "bob@example.com" && strings.HasPrefix(sent.Subject, "Une place s'est libérée") {
 			t.Errorf("expected bob not to be told a place is available, got %q", sent.Subject)
 		}
 	}

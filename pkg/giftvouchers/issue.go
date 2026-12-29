@@ -112,7 +112,7 @@ func (s *Service) sendVoucher(voucher *dbmodel.GiftVoucher) error {
 		ContentType: "application/pdf",
 		Content:     document,
 	}
-	if err := s.emails.Send(to, "Votre bon cadeau Balade EcoLogique", "gift_voucher", data, attachment); err != nil {
+	if err := s.emails.Send(to, "Votre bon cadeau de "+data.Amount, "gift_voucher", data, attachment); err != nil {
 		return fmt.Errorf("failed to email the gift voucher %d: %w", voucher.ID, err)
 	}
 	return nil

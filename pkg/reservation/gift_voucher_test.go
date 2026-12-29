@@ -471,7 +471,7 @@ func TestTheBookerIsEmailedThePaymentWithThePartPaidByGiftVoucherOnceThereIsNoth
 		if len(sent) != 1 || sent[0].To != "alice@example.com" {
 			t.Fatalf("expected alice emailed the payment once, got %+v", sent)
 		}
-		for _, told := range []string{"Balade des oiseaux", "25,00 €", "Bon cadeau", "****-****-****-" + code[len(code)-4:]} {
+		for _, told := range []string{"Balade des oiseaux", "25 €", "Bon cadeau ••••" + code[len(code)-4:]} {
 			if !strings.Contains(sent[0].Body, told) {
 				t.Errorf("expected the email to tell %q, got %s", told, sent[0].Body)
 			}
@@ -498,7 +498,7 @@ func TestTheBookerIsEmailedThePaymentWithThePartPaidByGiftVoucherOnceThereIsNoth
 		if len(sent) != 1 {
 			t.Fatalf("expected the payment emailed once, got %d emails", len(sent))
 		}
-		for _, told := range []string{"10,00 €", "15,00 €", "Carte bancaire", "Bon cadeau"} {
+		for _, told := range []string{"10 €", "15 €", "Carte bancaire", "Bon cadeau"} {
 			if !strings.Contains(sent[0].Body, told) {
 				t.Errorf("expected the email to tell %q, got %s", told, sent[0].Body)
 			}

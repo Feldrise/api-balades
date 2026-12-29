@@ -1,11 +1,13 @@
 package giftvoucher_test
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 	"time"
 
 	"feldrise.com/balade/pkg/testharness"
+	"github.com/ledongthuc/pdf"
 )
 
 // emailedPDF returns the code and the printable voucher of the single voucher
@@ -58,8 +60,72 @@ func TestABoughtVoucherIsPrintedToBeOfferedFromItsBuyer(t *testing.T) {
 
 	code, content := emailedPDF(t, h)
 	text := pdfText(t, content)
-	expectPrinted(t, text, "BON CADEAU", "À OFFRIR", "Pour Camille, de la part de Léa", "« Joyeux Noël ! »", code, "50 €", "Valable jusqu'au 2 décembre 2027", "Mode d'emploi")
-	expectNotPrinted(t, text, "50,00 €", "OFFERT !", "Offert par")
+	expectPrinted(t, text, "Bon cadeau", "Pour Camille, de la part de Léa", "« Joyeux Noël ! »", "À saisir en ligne", code, "Bon de 50 €, valable jusqu'au 2 décembre 2027", "Mode d'emploi", "Solde du bon : app.balade.test/bon-cadeau/solde")
+	expectNotPrinted(t, text, "50,00 €", "À OFFRIR", "Offert par")
+	if printed := strings.Count(text, "50 €"); printed != 2 {
+		t.Errorf("expected the amount printed twice, in the oval and in ink, got %d times", printed)
+	}
+}
+
+var longMessage = strings.Repeat("Joyeux anniversaire à tous les deux, profitez bien ! ", 6)[:300]
+
+// expectReadable expects no text smaller than 9 points, the smallest
+// allowed on paper.
+func expectReadable(t *testing.T, content []byte) {
+	t.Helper()
+
+	reader, err := pdf.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatalf("reading the PDF: %v", err)
+	}
+	for _, text := range reader.Page(1).Content().Text {
+		if text.FontSize < 9 {
+			t.Errorf("expected every text of 9 points at least, got %q of %.1f", text.S, text.FontSize)
+			return
+		}
+	}
+}
+
+func TestNothingOfAVoucherIsCutWhateverTheWidthOfItsTexts(t *testing.T) {
+	h := testharness.New(t)
+	collector := designateCollector(t, h, "vera@example.com")
+	buy(t, h, collector, purchasePayload{
+		BuyerName:       strings.Repeat("W", 60),
+		BuyerEmail:      "w@example.com",
+		Amount:          30000,
+		BeneficiaryName: strings.Repeat("M", 60),
+		Message:         strings.Repeat("W", 300),
+	})
+
+	code, content := emailedPDF(t, h)
+	text := pdfText(t, content)
+	// The code is random and may hold this letter too.
+	if printed := strings.Count(text, "W") - strings.Count(code, "W"); printed != 360 {
+		t.Errorf("expected the 360 letters of the buyer and the message printed, got %d", printed)
+	}
+	expectPrinted(t, text, strings.Repeat("M", 10), code)
+	expectReadable(t, content)
+	if outside := pdfTextOutOfPage(t, content); len(outside) != 0 {
+		t.Errorf("expected every text printed on the page, got %q off the page", outside)
+	}
+}
+
+func TestThePrintableVoucherTellsItsTitleAndItsLanguage(t *testing.T) {
+	h := testharness.New(t)
+	collector := designateCollector(t, h, "vera@example.com")
+	buy(t, h, collector, aliceBuys(5000))
+
+	_, content := emailedPDF(t, h)
+	reader, err := pdf.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatalf("reading the PDF: %v", err)
+	}
+	if language := reader.Trailer().Key("Root").Key("Lang").Text(); language != "fr-FR" {
+		t.Errorf("expected the voucher in French for screen readers, got %q", language)
+	}
+	if title := reader.Trailer().Key("Info").Key("Title").Text(); title != "Bon cadeau Balade EcoLogique" {
+		t.Errorf("expected the title of the voucher, got %q", title)
+	}
 }
 
 func TestAVoucherWithItsLongestTextsIsPrintedOnASinglePage(t *testing.T) {
@@ -70,7 +136,7 @@ func TestAVoucherWithItsLongestTextsIsPrintedOnASinglePage(t *testing.T) {
 		BuyerEmail:      "marie@example.com",
 		Amount:          30000,
 		BeneficiaryName: strings.Repeat("Jean-Baptiste ", 5)[:60],
-		Message:         strings.Repeat("Joyeux anniversaire à tous les deux, profitez bien ! ", 6)[:300],
+		Message:         longMessage,
 	})
 
 	code, content := emailedPDF(t, h)
@@ -80,7 +146,8 @@ func TestAVoucherWithItsLongestTextsIsPrintedOnASinglePage(t *testing.T) {
 	if outside := pdfTextOutOfPage(t, content); len(outside) != 0 {
 		t.Errorf("expected every text printed on the page, got %q off the page", outside)
 	}
-	expectPrinted(t, pdfText(t, content), code, "300 €", "Joyeux anniversaire", "Mode d'emploi", "Solde du bon")
+	expectPrinted(t, pdfText(t, content), code, "300 €", strings.TrimSpace(longMessage)+" »", "Mode d'emploi", "Solde du bon")
+	expectReadable(t, content)
 }
 
 func TestAnOfferedVoucherIsPrintedAsOfferedByBaladeEcoLogique(t *testing.T) {
@@ -92,8 +159,8 @@ func TestAnOfferedVoucherIsPrintedAsOfferedByBaladeEcoLogique(t *testing.T) {
 
 	code, content := emailedPDF(t, h)
 	text := pdfText(t, content)
-	expectPrinted(t, text, code, "OFFERT !", "Offert par Balade EcoLogique", "12,50 €")
-	expectNotPrinted(t, text, "À OFFRIR", "de la part de", "Pour ")
+	expectPrinted(t, text, code, "Offert par Balade EcoLogique", "12,50 €")
+	expectNotPrinted(t, text, "À OFFRIR", "OFFERT !", "de la part de", "Pour ")
 }
 
 func TestAVoucherWithLineBreaksInItsNamesIsPrintedOnASinglePage(t *testing.T) {

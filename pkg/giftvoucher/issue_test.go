@@ -45,7 +45,7 @@ func pdfText(t *testing.T, content []byte) string {
 	}
 	var buffer bytes.Buffer
 	buffer.ReadFrom(text)
-	return buffer.String()
+	return strings.ReplaceAll(buffer.String(), "\u00a0", " ")
 }
 
 func TestAPaidPurchaseIssuesASingleVoucherEmailedWithItsCodeAndAPrintablePDF(t *testing.T) {
@@ -76,7 +76,7 @@ func TestAPaidPurchaseIssuesASingleVoucherEmailedWithItsCodeAndAPrintablePDF(t *
 	if code == "" {
 		t.Fatalf("expected the code in the email, got %s", email.Body)
 	}
-	if !strings.Contains(email.Body, "50,00 €") {
+	if !strings.Contains(email.Body, "50 €") {
 		t.Errorf("expected the amount in the email, got %s", email.Body)
 	}
 	if !strings.Contains(email.Body, `href="https://app.balade.test/bon-cadeau/solde"`) {
@@ -91,7 +91,7 @@ func TestAPaidPurchaseIssuesASingleVoucherEmailedWithItsCodeAndAPrintablePDF(t *
 		t.Errorf("expected a PDF, got %s (%s)", attachment.Name, attachment.ContentType)
 	}
 	text := pdfText(t, attachment.Content)
-	for _, expected := range []string{code, "50 €", "Bob", "Joyeux anniversaire !", "Valable jusqu'au"} {
+	for _, expected := range []string{code, "50 €", "Bob", "Joyeux anniversaire !", "valable jusqu'au"} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("expected %q on the printable voucher, got %q", expected, text)
 		}
@@ -227,7 +227,7 @@ func TestTheWholePrintableVoucherIsPrintedWhateverTheLinesOfItsMessage(t *testin
 		t.Errorf("expected every text printed on a page, got %d off the page: %q", len(outside), outside)
 	}
 	text := pdfText(t, content)
-	for _, expected := range []string{codePattern.FindString(sent[0].Body), "Valable jusqu'au", "Mode d'emploi", "Solde du bon"} {
+	for _, expected := range []string{codePattern.FindString(sent[0].Body), "valable jusqu'au", "Mode d'emploi", "Solde du bon"} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("expected %q on the printable voucher, got %q", expected, text)
 		}

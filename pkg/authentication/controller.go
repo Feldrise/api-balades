@@ -98,7 +98,7 @@ func (config *Config) Authenticate(w http.ResponseWriter, r *http.Request) {
 
 	err = config.EmailService.Send(
 		dbUser.Email,
-		"Code de vérification",
+		"Votre code de connexion",
 		"authentication",
 		email.AuthenticationData{
 			Code: code,

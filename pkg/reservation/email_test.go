@@ -1,6 +1,7 @@
 package reservation
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -49,13 +50,14 @@ func TestReservationEmailDoesNotPresentAMissingPriceAsFree(t *testing.T) {
 		t.Fatalf("expected a single rendered email, got %d", len(emails.bodies))
 	}
 	body := emails.bodies[0]
-	if !strings.Contains(body, "Léa Martin – tarif à préciser") {
+	text := strings.Join(strings.Fields(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(body, " ")), " ")
+	if !strings.Contains(text, "Léa Martin tarif à préciser") {
 		t.Errorf("expected Léa's price to be announced as to be specified, got %s", body)
 	}
-	if !strings.Contains(body, "12,50 € hors tarifs à préciser") {
+	if !strings.Contains(text, "Montant estimé, hors tarifs à préciser 12,50 €") {
 		t.Errorf("expected the estimated amount to leave out the missing price, got %s", body)
 	}
-	if strings.Contains(body, "0,00 €") {
-		t.Errorf("expected no price presented as 0,00 €, got %s", body)
+	if strings.Contains(text, " 0 €") {
+		t.Errorf("expected no price presented as 0 €, got %s", body)
 	}
 }

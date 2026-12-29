@@ -6,18 +6,18 @@ import (
 	"fmt"
 	"image/png"
 	"math"
-	"strconv"
 	"strings"
-	"time"
 
 	"feldrise.com/balade/database/dbmodel"
 	"feldrise.com/balade/pkg/notifications/email"
+	"feldrise.com/balade/pkg/valeurs"
 	"github.com/signintech/gopdf"
 )
 
-// The fonts are embedded, as the image of the API has none. Lato and Lora are
-// under the SIL Open Font License 1.1 (fonts/Lato-OFL.txt, fonts/Lora-OFL.txt),
-// which allows it. They are the fonts of baladeecologique.com.
+// The fonts are embedded, as the image of the API has none. Lato and Zilla Slab
+// are under the SIL Open Font License 1.1 (fonts/Lato-OFL.txt,
+// fonts/ZillaSlab-OFL.txt), which allows it. They are the fonts of the design
+// system.
 var (
 	//go:embed fonts/Lato-Regular.ttf
 	latoRegular []byte
@@ -25,32 +25,36 @@ var (
 	latoBold []byte
 	//go:embed fonts/Lato-Black.ttf
 	latoBlack []byte
-	//go:embed fonts/Lora-Regular.ttf
-	loraRegular []byte
-	//go:embed fonts/Lora-Italic.ttf
-	loraItalic []byte
+	//go:embed fonts/ZillaSlab-Bold.ttf
+	zillaSlabBold []byte
 )
 
-// The logo of baladeecologique.com and the guides drawn by the illustrator.
+// The logo, the characters drawn by the illustrator and the photo of the scene,
+// from design-balades, on the white of the paper.
 var (
 	//go:embed images/logo.png
 	logoImage []byte
+	//go:embed images/character-back.png
+	characterImage []byte
+	//go:embed images/deer.png
+	deerImage []byte
 	//go:embed images/guide-binoculars.png
 	guideBinocularsImage []byte
-	//go:embed images/guide-child.png
-	guideChildImage []byte
+	//go:embed images/guide-boots.png
+	guideBootsImage []byte
 	//go:embed images/guide-basket.png
 	guideBasketImage []byte
 )
 
 const (
-	lato      = "lato"
-	latoB     = "lato-bold"
-	latoBlk   = "lato-black"
-	lora      = "lora"
-	loraIt    = "lora-italic"
-	mm        = 2.8346 // points
-	pageWidth = 595.28 // A4
+	lato    = "lato"
+	latoB   = "lato-bold"
+	latoBlk = "lato-black"
+	zilla   = "zilla-slab-bold"
+
+	mm         = 72 / 25.4 // points
+	pageWidth  = 595.28    // A4
+	pageHeight = 841.89
 
 	margin       = 12 * mm
 	contentWidth = pageWidth - 2*margin
@@ -75,9 +79,9 @@ func printableOf(voucher *dbmodel.GiftVoucher, applicationURL string) printable 
 		BuyerName:       singleLine(valueOf(voucher.BuyerName)),
 		BeneficiaryName: singleLine(valueOf(voucher.BeneficiaryName)),
 		Message:         valueOf(voucher.Message),
-		Amount:          printedAmount(voucher.InitialAmount),
+		Amount:          email.FormatCents(voucher.InitialAmount),
 		Code:            DisplayCode(voucher.Code),
-		ExpiresAt:       printedDate(email.InParis(voucher.ExpiresAt)),
+		ExpiresAt:       email.FormatDay(voucher.ExpiresAt),
 		BalanceURL:      displayURL(balanceURL(applicationURL)),
 		ApplicationURL:  displayURL(applicationURL),
 	}
@@ -88,90 +92,43 @@ func singleLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// printedAmount is the amount in euros, without cents when there are none:
-// "50 €", "1 200 €", "12,50 €".
-func printedAmount(cents int64) string {
-	euros := groupThousands(strconv.FormatInt(cents/100, 10))
-	if cents%100 == 0 {
-		return euros + " €"
-	}
-	return fmt.Sprintf("%s,%02d €", euros, cents%100)
-}
-
-func groupThousands(digits string) string {
-	var grouped strings.Builder
-	for i, digit := range digits {
-		if i > 0 && (len(digits)-i)%3 == 0 {
-			grouped.WriteByte(' ')
-		}
-		grouped.WriteRune(digit)
-	}
-	return grouped.String()
-}
-
-var months = [...]string{"janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"}
-
-// printedDate is the date in words: "2 décembre 2027".
-func printedDate(date time.Time) string {
-	return fmt.Sprintf("%d %s %d", date.Day(), months[date.Month()-1], date.Year())
-}
-
 // displayURL is the address as printed, without its scheme.
 func displayURL(url string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "http://")
 }
 
-// fromLine tells who the voucher is for and who offers it.
-func (p printable) fromLine() string {
-	var from string
+// fromLine tells who the voucher is for and who offers it, their names in bold.
+func (p printable) fromLine() richText {
+	var from richText
 	if p.Offered {
-		from = "offert par Balade EcoLogique"
+		from = richText{{text: "offert par "}, {text: "Balade EcoLogique", bold: true}}
 	} else if p.BuyerName != "" {
-		from = "de la part de " + p.BuyerName
+		from = richText{{text: "de la part de "}, {text: p.BuyerName, bold: true}}
 	}
-	switch {
-	case p.BeneficiaryName != "" && from != "":
-		return "Pour " + p.BeneficiaryName + ", " + from
-	case p.BeneficiaryName != "":
-		return "Pour " + p.BeneficiaryName
-	default:
-		return capitalized(from)
+	if p.BeneficiaryName == "" {
+		if len(from) > 0 {
+			from[0].text = strings.ToUpper(from[0].text[:1]) + from[0].text[1:]
+		}
+		return from
 	}
+	line := richText{{text: "Pour "}, {text: p.BeneficiaryName, bold: true}}
+	if len(from) > 0 {
+		line = append(append(line, run{text: ", "}), from...)
+	}
+	return line
 }
 
-func capitalized(text string) string {
-	if text == "" {
-		return ""
-	}
-	return strings.ToUpper(text[:1]) + text[1:]
-}
+type color = [3]uint8
 
-type color [3]uint8
-
-var (
-	white      = color{255, 255, 255}
-	ink        = color{20, 20, 20}
-	text       = color{58, 58, 58}
-	grey       = color{110, 110, 110}
-	lightGrey  = color{160, 160, 160}
-	logoGreen  = color{19, 190, 34}
-	darkGreen  = color{14, 140, 25}
-	shadow     = color{11, 109, 20}
-	logoYellow = color{255, 203, 0}
-	logoRed    = color{255, 21, 21}
-	logoPink   = color{255, 186, 182}
-	logoCyan   = color{55, 219, 255}
-	codeFill   = color{255, 246, 214}
-)
-
-// voucherPDF renders the printable gift voucher, on a single A4 page: a
-// ticket to cut out, and how to use it told by the guides.
+// voucherPDF renders the printable gift voucher, on a single A4 page, after the
+// models « bon-cadeau » and « bon-cadeau-long » of design-balades: a voucher to
+// cut out, and how to use it.
 func voucherPDF(voucher printable) ([]byte, error) {
 	pdf := &gopdf.GoPdf{}
 	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
 	pdf.SetInfo(gopdf.PdfInfo{Title: "Bon cadeau Balade EcoLogique", Author: "Balade EcoLogique"})
 	pdf.AddPage()
-	for family, font := range map[string][]byte{lato: latoRegular, latoB: latoBold, latoBlk: latoBlack, lora: loraRegular, loraIt: loraItalic} {
+	for family, font := range map[string][]byte{lato: latoRegular, latoB: latoBold, latoBlk: latoBlack, zilla: zillaSlabBold} {
 		if err := pdf.AddTTFFontData(family, font); err != nil {
 			return nil, err
 		}
@@ -183,184 +140,238 @@ func voucherPDF(voucher printable) ([]byte, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
-	return pdf.GetBytesPdf(), nil
+	return inFrench(pdf.GetBytesPdf())
 }
 
-// Layout of the ticket.
+// The measures of the ticket follow its width, as in the model.
 const (
+	unit          = contentWidth / 100
 	ticketTop     = margin
-	ticketHeight  = 112 * mm
-	stubWidth     = 52 * mm
-	ticketPadding = 8 * mm
-	stubLeft      = margin + contentWidth - stubWidth
-	textLeft      = margin + ticketPadding
-	textWidth     = stubLeft - textLeft - 6*mm
+	stubLeft      = margin + 73*unit
+	textLeft      = margin + 4.4*unit
+	textWidth     = stubLeft - 4*unit - textLeft
+	logoWidth     = 23 * unit
+	ticketLeading = 1.35
+
+	// smallestPrint is the smallest text allowed on paper, in points.
+	smallestPrint = 9.0
 )
+
+// ticketLayout is how the texts and the scene share the face of the ticket.
+type ticketLayout struct {
+	height                   float64
+	title, from, message     float64 // font sizes
+	scene                    float64 // height of the deer
+	fromLines, messageLines  []richText
+	fromTop, messageTop, end float64
+}
+
+// layOut finds room for the texts: the title and the scene shrink when the
+// names take more than a line or the message more than three, then the message
+// does, then the names. Nothing is cut: at worst, the ticket grows.
+func (d *drawer) layOut(v printable) ticketLayout {
+	message := func(text string) richText {
+		if text == "" {
+			return nil
+		}
+		return richText{{text: "«\u00a0" + text + "\u00a0»"}}
+	}
+	place := func(l ticketLayout, text richText, width float64) (ticketLayout, bool) {
+		l.fromLines = d.wrap(v.fromLine(), l.from, textWidth)
+		l.messageLines = d.wrap(text, l.message, width)
+		l.fromTop = ticketTop + 4*unit + logoWidth*logoRatio + 1.6*unit + l.title + 1.6*unit
+		l.messageTop = l.fromTop + float64(len(l.fromLines))*l.from*ticketLeading + unit
+		l.end = l.messageTop + float64(len(l.messageLines))*l.message*ticketLeading
+		return l, l.end+unit <= min(l.codeLabelTop(), l.bottom()-l.scene)
+	}
+
+	normal := ticketLayout{height: 60 * unit, title: 10.6 * unit, from: 3 * unit, message: 2.5 * unit, scene: 30 * unit}
+	l, _ := place(normal, message(v.Message), 42*unit)
+	if len(l.fromLines) <= 1 && len(l.messageLines) <= 3 {
+		return l
+	}
+
+	long := ticketLayout{height: 60 * unit, title: 6.4 * unit, from: 2.3 * unit, message: 1.95 * unit, scene: 15 * unit}
+	paragraph := message(singleLine(v.Message))
+	for _, text := range []richText{message(v.Message), paragraph} {
+		for l = long; l.message > smallestPrint; l.message = max(l.message-0.25, smallestPrint) {
+			if l, fits := place(l, text, textWidth); fits {
+				return l
+			}
+		}
+		if l, fits := place(l, text, textWidth); fits {
+			return l
+		}
+	}
+	for l.from > smallestPrint {
+		l.from = max(l.from-0.25, smallestPrint)
+		if l, fits := place(l, paragraph, textWidth); fits {
+			return l
+		}
+	}
+	for {
+		placed, fits := place(l, paragraph, textWidth)
+		if fits {
+			return placed
+		}
+		l.height += unit
+	}
+}
+
+func (l ticketLayout) bottom() float64 { return ticketTop + l.height }
+
+// The code keeps its size and its distance to the bottom of the ticket.
+const (
+	codeSize      = 2.7 * unit
+	codeBorder    = 1.5
+	codeHeight    = codeSize*ticketLeading + 2.2*unit + 2*codeBorder
+	codeLabelSize = 2.3 * unit
+)
+
+func (l ticketLayout) codeTop() float64 { return l.bottom() - 5*unit - codeHeight }
+func (l ticketLayout) codeLabelTop() float64 {
+	return l.codeTop() - 0.6*unit - codeLabelSize*ticketLeading
+}
 
 // ticket draws the voucher to cut out, and returns its bottom.
 func (d *drawer) ticket(v printable) float64 {
-	bottom := ticketTop + ticketHeight
+	l := d.layOut(v)
+	bottom := l.bottom()
+	outline := roundedRectangle(margin, ticketTop, margin+contentWidth, bottom, 6*mm)
+
+	// The scene is cut by the perforation, and never covers a text.
+	d.font(latoBlk, codeSize)
+	codeWidth := d.measure(v.Code) + 3.6*unit + 2*codeBorder
+	d.pdf.SaveGraphicsState()
+	d.pdf.ClipPolygon(roundedRectangle(margin, ticketTop, stubLeft, bottom, 0))
+	characterHeight := 0.42 * l.scene
+	left := textLeft + codeWidth + 1.6*unit
+	left += d.image(characterImage, left, bottom-characterHeight, characterHeight) + 1.6*unit
+	d.image(deerImage, left, bottom-l.scene, l.scene)
+	d.pdf.RestoreGraphicsState()
+
+	d.image(logoImage, textLeft, ticketTop+4*unit, logoWidth*logoRatio)
+	d.line(zilla, l.title, 1, valeurs.CouleurVertRVB, textLeft, l.fromTop-1.6*unit-l.title, "Bon cadeau")
+	d.rich(l.fromLines, l.from, ticketLeading, textLeft, l.fromTop)
+	d.rich(l.messageLines, l.message, ticketLeading, textLeft, l.messageTop)
+
+	d.line(lato, codeLabelSize, ticketLeading, valeurs.CouleurEncreRVB, textLeft, l.codeLabelTop(), "À saisir en ligne")
+	d.fill(valeurs.CouleurJauneRVB)
+	d.stroke(valeurs.CouleurEncreRVB)
+	d.pdf.SetLineWidth(codeBorder)
+	const half = codeBorder / 2
+	d.pdf.Polygon(roundedRectangle(textLeft+half, l.codeTop()+half, textLeft+codeWidth-half, l.codeTop()+codeHeight-half, 1.4*unit), "FD")
+	d.line(latoBlk, codeSize, ticketLeading, valeurs.CouleurEncreRVB, textLeft+codeBorder+1.8*unit, l.codeTop()+codeBorder+1.1*unit, v.Code)
+
+	d.pdf.SaveGraphicsState()
+	d.pdf.ClipPolygon(outline)
+	d.fill(valeurs.CouleurTicketRVB)
+	d.pdf.RectFromUpperLeftWithStyle(stubLeft, ticketTop, margin+contentWidth-stubLeft, l.height, "F")
+	d.pdf.RestoreGraphicsState()
+	d.stub(v, l)
+
+	const border = 3.0
 	d.pdf.SetLineType("")
-	d.pdf.SetLineWidth(1.2 * mm)
-	d.stroke(logoGreen)
-	d.call(d.pdf.Rectangle(margin, ticketTop, margin+contentWidth, bottom, "D", 6*mm, 8))
-	d.pdf.SetLineWidth(0.8 * mm)
-	d.pdf.SetCustomLineType([]float64{2.4 * mm, 1.6 * mm}, 0)
-	d.pdf.Line(stubLeft, ticketTop+0.6*mm, stubLeft, bottom-0.6*mm)
-	d.pdf.SetLineType("")
-	d.stub(v, bottom)
-
-	y := ticketTop + 7*mm
-	d.image(logoImage, textLeft, y, 52*mm, 0)
-	y += 52*mm*280/955 + 4*mm
-	d.write(latoBlk, 26, darkGreen, textLeft, y, "BON CADEAU")
-	y += 26 * 1.2
-
-	// From the bottom up: the validity, then the code.
-	validity := fmt.Sprintf("Valable jusqu'au %s sur toutes les balades avec paiement en ligne", v.ExpiresAt)
-	validityLines := d.wrap(lora, 9, validity, textWidth)
-	validityTop := bottom - 7*mm - float64(len(validityLines))*9*1.35
-	d.lines(lora, 9, grey, textLeft, validityTop, 1.35, validityLines, false)
-	codeHeight := 9 * mm
-	codeTop := validityTop - 2*mm - codeHeight
-	d.code(v.Code, codeTop, codeHeight)
-
-	if from := v.fromLine(); from != "" {
-		size, lines, _ := d.fit(latoB, from, textWidth, 13, 9, 3*13*1.25)
-		d.lines(latoB, size, text, textLeft, y, 1.25, lines, false)
-		y += float64(len(lines))*size*1.25 + 2*mm
-	}
-	if v.Message != "" {
-		message := "« " + v.Message + " »"
-		height := codeTop - 4*mm - y
-		size, lines, fits := d.fit(loraIt, message, textWidth, 11, 6, height)
-		if !fits {
-			// Too many line breaks to fit: the message goes on in a paragraph.
-			size, lines, _ = d.fit(loraIt, singleLine(message), textWidth, 11, 6, height)
-		}
-		d.lines(loraIt, size, text, textLeft, y, 1.4, lines, false)
-	}
+	d.pdf.SetLineWidth(border)
+	d.stroke(valeurs.CouleurVertRVB)
+	d.pdf.Polygon(roundedRectangle(margin+border/2, ticketTop+border/2, margin+contentWidth-border/2, bottom-border/2, 6*mm-border/2), "D")
 	return bottom
 }
 
-// code draws the code of the voucher, to type to use it, in a dashed box.
-func (d *drawer) code(code string, top, height float64) {
-	d.write(lato, 8.5, grey, textLeft, top+(height-8.5)/2, "CODE")
-	boxLeft := textLeft + 12*mm
-	d.font(latoBlk, 16)
-	codeWidth := d.measure(code)
-	d.pdf.SetLineWidth(0.5 * mm)
-	d.pdf.SetCustomLineType([]float64{1.2 * mm, 0.8 * mm}, 0)
-	d.fill(codeFill)
-	d.stroke(logoYellow)
-	d.call(d.pdf.Rectangle(boxLeft, top, boxLeft+codeWidth+6*mm, top+height, "FD", 2*mm, 4))
+// stub draws the perforation, then the amount in its oval, and again in ink
+// with the validity: yellow on green is no text to rely on.
+func (d *drawer) stub(v printable, l ticketLayout) {
+	const perforation = 2.25
+	d.pdf.SetLineWidth(perforation)
+	d.pdf.SetCustomLineType([]float64{2 * perforation, 1.4 * perforation}, 0)
+	d.stroke(valeurs.CouleurAvertissementRVB)
+	d.pdf.Line(stubLeft+perforation/2, ticketTop, stubLeft+perforation/2, l.bottom())
 	d.pdf.SetLineType("")
-	d.write(latoBlk, 16, ink, boxLeft+3*mm, top+(height-16)/2, code)
+
+	const (
+		left       = stubLeft + perforation + 3*unit
+		width      = margin + contentWidth - 3*unit - left
+		centerX    = left + width/2
+		ovalHeight = 12.5 * unit
+		gap        = 4 * unit
+		size       = 2.2 * unit
+	)
+	validity := d.wrap(richText{
+		{text: "Bon de "}, {text: unbroken(v.Amount), bold: true},
+		{text: ", valable jusqu'au "}, {text: v.ExpiresAt, bold: true},
+		{text: " sur toutes les balades avec paiement en ligne"},
+	}, size, width)
+	top := ticketTop + (l.height-ovalHeight-gap-float64(len(validity))*size*ticketLeading)/2
+
+	amountSize := 5.6 * unit
+	d.font(latoBlk, amountSize)
+	amountWidth := d.measure(v.Amount)
+	if widest := width - 4*unit; amountWidth > widest {
+		amountSize *= widest / amountWidth
+		amountWidth = widest
+	}
+	centerY := top + ovalHeight/2
+	d.pdf.Rotate(6, centerX, centerY)
+	d.disc(valeurs.CouleurOvaleRVB, centerX, centerY, max(19*unit, amountWidth+4*unit)/2, ovalHeight/2)
+	d.line(latoBlk, amountSize, 1, valeurs.CouleurJauneRVB, centerX-amountWidth/2, centerY-amountSize/2, v.Amount)
+	d.pdf.RotateReset()
+
+	d.richCentered(validity, size, ticketLeading, centerX, top+ovalHeight+gap)
 }
 
-// stub draws the amount in the green oval of the logo, under its label.
-func (d *drawer) stub(v printable, bottom float64) {
-	centerX := stubLeft + stubWidth/2
-	centerY := ticketTop + ticketHeight/2
-
-	d.disc(logoYellow, stubLeft+10*mm+3*mm, ticketTop+16*mm+3*mm, 3*mm, 3*mm)
-	d.disc(logoCyan, margin+contentWidth-12*mm-2*mm, ticketTop+24*mm+2*mm, 2*mm, 2*mm)
-	d.disc(logoPink, margin+contentWidth-16*mm-2.5*mm, bottom-14*mm-2.5*mm, 2.5*mm, 2.5*mm)
-
-	d.pdf.Rotate(4, centerX, centerY)
-	d.disc(logoGreen, centerX, centerY, 22*mm, 14*mm)
-	size := 28.0
-	d.font(latoBlk, size)
-	for width := d.measure(v.Amount); width > 38*mm && size > 12; width = d.measure(v.Amount) {
-		size--
-		d.font(latoBlk, size)
-	}
-	amountWidth := d.measure(v.Amount)
-	amountTop := centerY - size*0.6
-	d.write(latoBlk, size, shadow, centerX-amountWidth/2+0.4*mm, amountTop+0.4*mm, v.Amount)
-	d.write(latoBlk, size, logoYellow, centerX-amountWidth/2, amountTop, v.Amount)
-	d.pdf.RotateReset()
-
-	label := "À OFFRIR"
-	if v.Offered {
-		label = "OFFERT !"
-	}
-	labelLeft := centerX - 22*mm + 1*mm
-	labelTop := centerY + 14*mm + 1*mm
-	d.font(latoBlk, 16)
-	labelWidth := d.measure(label)
-	d.pdf.Rotate(9, labelLeft, labelTop)
-	d.fill(white)
-	d.pdf.RectFromUpperLeftWithStyle(labelLeft, labelTop, labelWidth+4*mm, 16*1.15, "F")
-	d.write(latoBlk, 16, logoRed, labelLeft+2*mm, labelTop, label)
-	d.pdf.RotateReset()
+// unbroken is the text kept on a single line.
+func unbroken(text string) string {
+	return strings.ReplaceAll(text, " ", "\u00a0")
 }
 
 // instructions draws the cut line, then how to use the voucher, a guide per
 // step, and where to look up its balance.
 func (d *drawer) instructions(v printable, ticketBottom float64) {
+	const leading = 1.5
 	y := ticketBottom + 6*mm
-	cut := "Découpez le bon cadeau, gardez le mode d'emploi"
-	d.scissors(margin, y+4)
-	cutLeft := margin + 8*mm
-	d.write(lato, 8, lightGrey, cutLeft, y, cut)
-	d.font(lato, 8)
-	d.pdf.SetLineWidth(0.4 * mm)
-	d.pdf.SetCustomLineType([]float64{1.2 * mm, 1 * mm}, 0)
-	d.stroke(lightGrey)
-	d.pdf.Line(cutLeft+d.measure(cut)+2*mm, y+4, margin+contentWidth, y+4)
+	d.pdf.SetLineWidth(0.75)
+	d.pdf.SetCustomLineType([]float64{2.25, 2.25}, 0)
+	d.stroke(valeurs.CouleurTexteSecondRVB)
+	d.pdf.Line(margin, y, margin+contentWidth, y)
 	d.pdf.SetLineType("")
+	d.line(lato, 9, leading, valeurs.CouleurTexteSecondRVB, margin, y+2*mm, "Découpez le bon cadeau, gardez le mode d'emploi")
 
-	y += 11 * mm
-	d.write(latoBlk, 18, ink, margin, y, "Mode d'emploi, par nos guides")
-	y += 18*1.2 + 5*mm
+	y += 15 * mm
+	d.line(zilla, 24, 1.1, valeurs.CouleurEncreRVB, margin, y, "Mode d'emploi")
+	y += 24*1.1 + 6*mm
 
 	steps := []struct {
 		image       []byte
-		color       color
 		title, text string
 	}{
-		{guideBinocularsImage, logoGreen, "Choisissez une balade", "avec paiement en ligne sur " + v.ApplicationURL + " et réservez."},
-		{guideChildImage, logoCyan, "Saisissez le code", "au moment de payer, une fois votre réservation confirmée."},
-		{guideBasketImage, logoRed, "Gardez le solde", "Le bon paie tout ou partie de la réservation, son solde sert pour une prochaine balade."},
+		{guideBinocularsImage, "1. Choisissez une balade", "avec paiement en ligne sur " + v.ApplicationURL + ", et réservez."},
+		{guideBootsImage, "2. Saisissez le code", "au moment de payer, une fois votre réservation confirmée."},
+		{guideBasketImage, "3. Gardez le solde", "Le bon paie tout ou partie de la réservation. Le reste sert pour une prochaine balade."},
 	}
-	gap := 6 * mm
-	columnWidth := (contentWidth - 2*gap) / 3
-	imageHeight := 72 * mm
+	const (
+		gap         = 8 * mm
+		columnWidth = (contentWidth - 2*gap) / 3
+		imageHeight = 46 * mm
+	)
 	for i, step := range steps {
 		left := margin + float64(i)*(columnWidth+gap)
-		center := left + columnWidth/2
-		d.image(step.image, 0, y, 0, imageHeight, center)
+		d.image(step.image, left, y, imageHeight)
 		top := y + imageHeight + 4*mm
-		d.disc(step.color, center, top+4.5*mm, 4.5*mm, 4.5*mm)
-		number := strconv.Itoa(i + 1)
-		d.font(latoBlk, 13)
-		d.write(latoBlk, 13, white, center-d.measure(number)/2, top+4.5*mm-13*0.6, number)
-		top += 9*mm + 2.5*mm
-		d.lines(latoB, 10, text, left, top, 1.5, []string{step.title}, true, columnWidth)
-		top += 10 * 1.5
-		d.lines(lora, 10, text, left, top, 1.5, d.wrap(lora, 10, step.text, columnWidth), true, columnWidth)
+		d.line(zilla, 14, 1.15, valeurs.CouleurEncreRVB, left, top, step.title)
+		d.rich(d.wrap(richText{{text: step.text}}, 11, columnWidth), 11, leading, left, top+14*1.15+mm)
 	}
 
-	footer := "Solde du bon : " + v.BalanceURL
-	d.font(lora, 9.5)
-	d.write(lora, 9.5, grey, margin+(contentWidth-d.measure(footer))/2, 841.89-margin-9.5, footer)
+	balance := richText{{text: "Solde du bon\u00a0: "}, {text: v.BalanceURL, bold: true}}
+	d.rich([]richText{balance}, 11, leading, margin, pageHeight-margin-11*leading)
 }
 
-// scissors draws open scissors, their rings at left and their blades
-// pointing right along the cut line at y.
-func (d *drawer) scissors(left, y float64) {
-	d.stroke(grey)
-	d.pdf.SetLineType("")
-	d.pdf.SetLineWidth(0.35 * mm)
-	ring := 0.9 * mm
-	for _, side := range []float64{-1, 1} {
-		ringY := y + side*1.3*mm
-		d.pdf.Oval(left, ringY-ring, left+2*ring, ringY+ring)
-		// Each blade crosses the cut line, from one ring to the opposite side.
-		d.pdf.Line(left+2*ring, ringY-side*0.3*mm, left+6*mm, y-side*1.6*mm)
-	}
+// run is a text of a single weight, richText a text with parts in bold.
+type run struct {
+	text string
+	bold bool
 }
+
+type richText []run
 
 // drawer draws on the page, keeping the first error.
 type drawer struct {
@@ -387,82 +398,156 @@ func (d *drawer) measure(text string) float64 {
 func (d *drawer) fill(c color)   { d.pdf.SetFillColor(c[0], c[1], c[2]) }
 func (d *drawer) stroke(c color) { d.pdf.SetStrokeColor(c[0], c[1], c[2]) }
 
-// write writes the text with its top at y.
-func (d *drawer) write(family string, size float64, c color, x, y float64, text string) {
+// baseline is how far the baseline of a line is below its top.
+func baseline(family string, size, leading float64) float64 {
+	if family == zilla {
+		return size * ((leading-1.2)/2 + 0.944)
+	}
+	return size * ((leading-1.2)/2 + 0.987)
+}
+
+// line writes the text on a line of the leading, whose top is at y.
+func (d *drawer) line(family string, size, leading float64, c color, x, y float64, text string) {
 	d.font(family, size)
 	d.pdf.SetTextColor(c[0], c[1], c[2])
-	d.pdf.SetXY(x, y)
-	d.call(d.pdf.Cell(nil, text))
+	d.pdf.SetXY(x, y+baseline(family, size, leading))
+	d.call(d.pdf.Text(text))
 }
 
-// wrap splits the text in lines of the width, keeping its line breaks.
-func (d *drawer) wrap(family string, size float64, text string, width float64) []string {
-	d.font(family, size)
-	if d.err != nil || text == "" {
-		return nil
+func family(bold bool) string {
+	if bold {
+		return latoB
 	}
-	lines, err := d.pdf.SplitTextWithWordWrap(text, width)
-	d.call(err)
-	return lines
+	return lato
 }
 
-// fit returns the largest size, from largest down to smallest, at which the text
-// wrapped to the width fits the height, and its lines. When the text does not
-// fit even at smallest, its lines are cut to the height, ending with "…", and fits
-// is false.
-func (d *drawer) fit(family, text string, width, largest, smallest, height float64) (size float64, lines []string, fits bool) {
-	size = largest
-	lines = d.wrap(family, size, text, width)
-	for size > smallest && float64(len(lines))*size*1.4 > height {
-		size -= 0.5
-		lines = d.wrap(family, size, text, width)
-	}
-	room := int(height / (size * 1.4))
-	if len(lines) <= room {
-		return size, lines, true
-	}
-	lines = lines[:max(room, 0)]
-	if len(lines) > 0 {
-		lines[len(lines)-1] = strings.TrimRight(lines[len(lines)-1], " ") + "…"
-	}
-	return size, lines, false
-}
-
-// lines writes the lines from y, centered in the width when asked.
-func (d *drawer) lines(family string, size float64, c color, x, y, leading float64, lines []string, centered bool, width ...float64) {
+// rich writes the lines in ink from y.
+func (d *drawer) rich(lines []richText, size, leading, x, y float64) {
 	for _, line := range lines {
 		left := x
-		if centered {
-			d.font(family, size)
-			left = x + (width[0]-d.measure(line))/2
+		for _, part := range line {
+			d.line(family(part.bold), size, leading, valeurs.CouleurEncreRVB, left, y, part.text)
+			left += d.measure(part.text)
 		}
-		d.write(family, size, c, left, y, line)
 		y += size * leading
 	}
 }
 
-// image draws the PNG at its top left corner, or centered on center, scaled
-// to the width or the height given.
-func (d *drawer) image(data []byte, x, y, width, height float64, center ...float64) {
+// richCentered writes the lines in ink from y, centered on x.
+func (d *drawer) richCentered(lines []richText, size, leading, x, y float64) {
+	for i, line := range lines {
+		width := 0.0
+		for j, part := range line {
+			d.font(family(part.bold), size)
+			if j == len(line)-1 {
+				part.text = strings.TrimRight(part.text, " ")
+			}
+			width += d.measure(part.text)
+		}
+		d.rich([]richText{line}, size, leading, x-width/2, y+float64(i)*size*leading)
+	}
+}
+
+// wrap splits the text in lines of the width, keeping its line breaks. A line
+// ends after a space or a hyphen, or inside a word wider than the line.
+func (d *drawer) wrap(text richText, size, width float64) []richText {
+	type letter struct {
+		char rune
+		bold bool
+	}
+	var letters []letter
+	widths := map[letter]float64{}
+	for _, part := range text {
+		d.font(family(part.bold), size)
+		for _, char := range strings.NewReplacer("\r", "", "\t", " ").Replace(part.text) {
+			l := letter{char, part.bold}
+			letters = append(letters, l)
+			if _, known := widths[l]; !known && char != '\n' {
+				widths[l] = d.measure(string(char))
+			}
+		}
+	}
+
+	var lines []richText
+	end := func(line []letter) {
+		var parts richText
+		for _, l := range line {
+			if len(parts) == 0 || parts[len(parts)-1].bold != l.bold {
+				parts = append(parts, run{bold: l.bold})
+			}
+			parts[len(parts)-1].text += string(l.char)
+		}
+		lines = append(lines, parts)
+	}
+	start, breakAt, used := 0, 0, 0.0
+	for i := 0; i < len(letters); i++ {
+		l := letters[i]
+		if l.char == '\n' {
+			end(letters[start:i])
+			start, breakAt, used = i+1, i+1, 0
+			continue
+		}
+		used += widths[l]
+		// A space may hang over the end of the line.
+		if used > width && l.char != ' ' && i > start {
+			if breakAt <= start {
+				breakAt = i
+			}
+			end(letters[start:breakAt])
+			start, used = breakAt, 0
+			for _, kept := range letters[start : i+1] {
+				used += widths[kept]
+			}
+		}
+		if l.char == ' ' || l.char == '-' {
+			breakAt = i + 1
+		}
+	}
+	if start < len(letters) {
+		end(letters[start:])
+	}
+	return lines
+}
+
+// logoRatio is the height of the logo for a width of 1.
+const logoRatio = 280.0 / 955
+
+// image draws the PNG at its top left corner, scaled to the height, and returns
+// its width.
+func (d *drawer) image(data []byte, x, y, height float64) float64 {
 	holder, err := gopdf.ImageHolderByBytes(data)
 	if err != nil {
 		d.call(err)
-		return
+		return 0
 	}
-	config, err := pngSize(data)
+	config, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		d.call(err)
-		return
+		return 0
 	}
-	if width == 0 {
-		width = height * config[0] / config[1]
-	} else {
-		height = width * config[1] / config[0]
-	}
-	if len(center) > 0 {
-		x = center[0] - width/2
-	}
+	width := height * float64(config.Width) / float64(config.Height)
 	d.call(d.pdf.ImageByHolder(holder, x, y, &gopdf.Rect{W: width, H: height}))
+	return width
+}
+
+// roundedRectangle is the outline of a rectangle whose corners have the radius.
+func roundedRectangle(left, top, right, bottom, radius float64) []gopdf.Point {
+	if radius == 0 {
+		return []gopdf.Point{{X: left, Y: top}, {X: right, Y: top}, {X: right, Y: bottom}, {X: left, Y: bottom}}
+	}
+	const segments = 16
+	centers := []gopdf.Point{
+		{X: right - radius, Y: top + radius}, {X: right - radius, Y: bottom - radius},
+		{X: left + radius, Y: bottom - radius}, {X: left + radius, Y: top + radius},
+	}
+	var points []gopdf.Point
+	for corner, center := range centers {
+		for i := 0; i <= segments; i++ {
+			angle := math.Pi / 2 * (float64(corner) - 1 + float64(i)/segments)
+			points = append(points, gopdf.Point{X: center.X + radius*math.Cos(angle), Y: center.Y + radius*math.Sin(angle)})
+		}
+	}
+	return points
 }
 
 // disc fills an ellipse of the radii around the center.
@@ -477,18 +562,32 @@ func (d *drawer) disc(c color, centerX, centerY, radiusX, radiusY float64) {
 	d.pdf.Polygon(points, "F")
 }
 
-// pngSize is the width and the height of the PNG, in pixels.
-func pngSize(data []byte) ([2]float64, error) {
-	config, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return [2]float64{}, err
-	}
-	return [2]float64{float64(config.Width), float64(config.Height)}, nil
-}
-
 func valueOf(text *string) string {
 	if text == nil {
 		return ""
 	}
 	return *text
+}
+
+// inFrench tells screen readers the language of the PDF, which gopdf cannot: it
+// adds a revision of the catalog, always its first object, at the end.
+func inFrench(content []byte) ([]byte, error) {
+	const catalog = "<<\n  /Type /Catalog\n  /Pages 2 0 R\n>>"
+	if !bytes.Contains(content, []byte("1 0 obj\n"+catalog)) {
+		return nil, fmt.Errorf("unexpected catalog in the PDF")
+	}
+	trailer := content[bytes.LastIndex(content, []byte("trailer")):]
+	entries := trailer[bytes.Index(trailer, []byte("<<"))+2 : bytes.LastIndex(trailer, []byte(">>"))]
+	var previous int
+	if _, err := fmt.Sscanf(string(trailer[bytes.Index(trailer, []byte("startxref")):]), "startxref\n%d", &previous); err != nil {
+		return nil, fmt.Errorf("unexpected trailer in the PDF: %w", err)
+	}
+
+	revised := bytes.NewBuffer(content)
+	revised.WriteString("\n")
+	object := revised.Len()
+	fmt.Fprintf(revised, "1 0 obj\n<<\n  /Type /Catalog\n  /Pages 2 0 R\n  /Lang (fr-FR)\n  /ViewerPreferences << /DisplayDocTitle true >>\n>>\nendobj\n")
+	table := revised.Len()
+	fmt.Fprintf(revised, "xref\n1 1\n%010d 00000 n \ntrailer\n<<%s/Prev %d\n>>\nstartxref\n%d\n%%%%EOF\n", object, entries, previous, table)
+	return revised.Bytes(), nil
 }

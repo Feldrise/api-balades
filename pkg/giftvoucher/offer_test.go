@@ -102,7 +102,7 @@ func TestTheCollectorOffersAVoucherOfAnyAmountEmailedToItsRecipientAsABoughtOne(
 		t.Fatalf("expected the printable voucher attached, got %d attachments", len(sent[0].Attachments))
 	}
 	text := pdfText(t, sent[0].Attachments[0].Content)
-	for _, expected := range []string{code, "450 €", "OFFERT !", "Pour Bob, offert par Balade EcoLogique", "Bravo pour le jeu concours !"} {
+	for _, expected := range []string{code, "450 €", "Pour Bob, offert par Balade EcoLogique", "Bravo pour le jeu concours !"} {
 		if !strings.Contains(text, expected) {
 			t.Errorf("expected %q on the printable voucher, got %q", expected, text)
 		}

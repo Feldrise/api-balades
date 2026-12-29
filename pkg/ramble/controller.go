@@ -713,14 +713,15 @@ func (config *Config) sendCancellationEmail(reservation *dbmodel.Reservation, ra
 		FirstName:          firstName,
 		LastName:           lastName,
 		Title:              ramble.Title,
-		Date:               email.FormatDate(ramble.Date),
+		Date:               email.At(ramble.Date),
 		Location:           formatLocation(ramble.Location),
 		CancellationReason: formatCancellationReason(ramble.CancellationReason),
+		RamblesURL:         config.ApplicationURL + "/balades",
 	}
 
 	err := config.EmailService.Send(
 		reservation.ContactEmail,
-		"Annulation de balade - Balade Écologique",
+		email.SubjectOn("Balade annulée", data.Date),
 		"ramble_cancellation",
 		data,
 	)
@@ -741,7 +742,7 @@ func formatLocation(location *string) string {
 
 func formatCancellationReason(reason *string) string {
 	if reason == nil {
-		return "Aucune raison spécifiée"
+		return ""
 	}
 	return *reason
 }

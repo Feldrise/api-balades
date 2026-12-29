@@ -4,6 +4,7 @@ package receipt
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	"feldrise.com/balade/database/dbmodel"
 	"feldrise.com/balade/pkg/notifications/email"
@@ -20,8 +21,6 @@ type Notifier struct {
 func NewNotifier(reservations dbmodel.ReservationRepository, emails email.EmailService, applicationURL string) *Notifier {
 	return &Notifier{reservations: reservations, emails: emails, applicationURL: applicationURL}
 }
-
-const subject = "Paiement reçu - Balade Écologique"
 
 // ReservationPaid emails the booker the payment of the reservation, unless it
 // has something left to pay. A failure is only logged: the payment stands.
@@ -45,11 +44,11 @@ func (n *Notifier) ReservationPaid(reservationID uint) {
 		if use.Kind == dbmodel.GiftVoucherKindOffered {
 			kind = "Bon offert"
 		}
-		uses = append(uses, email.GiftVoucherUseInfo{Kind: kind, Code: use.Code, Amount: email.FormatCents(use.NetAmount)})
+		uses = append(uses, email.GiftVoucherUseInfo{Kind: kind, Code: "••••" + use.Code[strings.LastIndex(use.Code, "-")+1:], Amount: email.FormatCents(use.NetAmount)})
 	}
 	data := email.PaymentConfirmationData{
 		Title:           reservation.Ramble.Title,
-		Date:            email.FormatDate(reservation.Ramble.Date),
+		Date:            email.At(reservation.Ramble.Date),
 		Location:        "Lieu à confirmer",
 		Amount:          email.FormatCents(reservation.AmountPaid()),
 		GiftVoucherUses: uses,
@@ -62,7 +61,7 @@ func (n *Notifier) ReservationPaid(reservationID uint) {
 		data.PaidByCard = email.FormatCents(paid)
 	}
 
-	if err := n.emails.Send(reservation.ContactEmail, subject, "payment_confirmation", data); err != nil {
+	if err := n.emails.Send(reservation.ContactEmail, email.SubjectOn("Paiement reçu", data.Date), "payment_confirmation", data); err != nil {
 		log.Printf("Failed to email the payment of reservation %d: %v", reservationID, err)
 	}
 }

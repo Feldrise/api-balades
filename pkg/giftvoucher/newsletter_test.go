@@ -117,5 +117,6 @@ var htmlTag = regexp.MustCompile(`<[^>]*>`)
 // visibleText returns the text of the HTML, without its tags and with its
 // spaces collapsed.
 func visibleText(html string) string {
+	html = strings.ReplaceAll(html, "&nbsp;", " ")
 	return strings.Join(strings.Fields(htmlTag.ReplaceAllString(html, " ")), " ")
 }

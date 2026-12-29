@@ -99,7 +99,8 @@ func TestNothingOfAVoucherIsCutWhateverTheWidthOfItsTexts(t *testing.T) {
 
 	code, content := emailedPDF(t, h)
 	text := pdfText(t, content)
-	if printed := strings.Count(text, "W"); printed != 360 {
+	// The code is random and may hold this letter too.
+	if printed := strings.Count(text, "W") - strings.Count(code, "W"); printed != 360 {
 		t.Errorf("expected the 360 letters of the buyer and the message printed, got %d", printed)
 	}
 	expectPrinted(t, text, strings.Repeat("M", 10), code)

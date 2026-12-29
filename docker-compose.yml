@@ -66,6 +66,21 @@ services:
     ports:
       - "5050:80"
 
+  # Catches every email sent locally: SMTP on 1025, web UI on http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: balade-mailpit-dev
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_MAX_MESSAGES: "5000"
+    networks:
+      - balade-dev-network
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   postgres_data:
   pgadmin_data:

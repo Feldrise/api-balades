@@ -221,7 +221,7 @@ func TestTheReservationEmailFollowsTheStateOfTheReservation(t *testing.T) {
 		{"pending", "participants_removed", "Participants retirés", true, []string{"des participants ont été retirés"}},
 		{"confirmed", "promoted", "Une place s'est libérée", true, []string{"quitte la liste d'attente", "confirmée"}},
 		{"confirmed", "status_updated", "Réservation mise à jour", true, []string{"Votre réservation est confirmée"}},
-		{"cancelled", "status_updated", "Réservation annulée", false, []string{"l'organisateur a annulé votre réservation"}},
+		{"cancelled", "status_updated", "Réservation annulée", false, []string{"le guide a annulé votre réservation"}},
 		{"cancelled", "participants_removed", "Réservation annulée", false, []string{"le dernier participant a été retiré"}},
 	} {
 		t.Run(c.status+" "+c.change, func(t *testing.T) {

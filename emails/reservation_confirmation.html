@@ -9,7 +9,7 @@
 {{if and (eq .Status "cancelled") (eq .Change "participants_removed") -}}
 le dernier participant a été retiré&nbsp;: votre réservation est annulée.
 {{- else if eq .Status "cancelled" -}}
-l'organisateur a annulé votre réservation.
+le guide a annulé votre réservation.
 {{- else if eq .Change "participants_added" -}}
 des participants ont été ajoutés à votre réservation. Elle compte désormais {{template "participants" .}}.
 {{- else if eq .Change "participants_removed" -}}
@@ -17,7 +17,7 @@ des participants ont été retirés de votre réservation. Elle compte désormai
 {{- else if eq .Change "promoted" -}}
 des places se sont libérées&nbsp;: toute votre réservation pour {{template "participants" .}} quitte la liste d'attente.
 {{- else if eq .Change "status_updated" -}}
-l'organisateur a mis à jour le statut de votre réservation.
+le guide a mis à jour le statut de votre réservation.
 {{- else -}}
 nous avons bien reçu votre réservation pour {{template "participants" .}}.
 {{- end}}

@@ -792,7 +792,7 @@ func TestAdminCancellationEmailTellsTheReservationIsCancelledByTheOrganizer(t *t
 	if strings.Contains(body, "dernier participant") {
 		t.Errorf("expected the email not to tell that the last participant was removed")
 	}
-	if !strings.Contains(body, "l'organisateur a annulé votre réservation") {
+	if !strings.Contains(body, "le guide a annulé votre réservation") {
 		t.Errorf("expected the email to tell that the organizer cancelled the reservation")
 	}
 }

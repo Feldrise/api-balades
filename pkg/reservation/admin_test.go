@@ -2,6 +2,7 @@ package reservation_test
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"testing"
@@ -307,7 +308,7 @@ func TestAdminCancellationReleasesThePlacesAndAdmitsTheWaitingList(t *testing.T)
 
 	var told []string
 	for _, sent := range h.Emails.SentWithTemplate("reservation_confirmation") {
-		if strings.Contains(sent.Body, "Une place s'est libérée") {
+		if strings.Contains(html.UnescapeString(sent.Body), "Une place s'est libérée") {
 			told = append(told, sent.To)
 		}
 	}
@@ -419,7 +420,7 @@ func TestAdminStatusChangeTellsTheBookerOnlyWhenAsked(t *testing.T) {
 	if len(sent) != 2 || sent[1].To != "alice@example.com" {
 		t.Fatalf("expected a summary email to the booker, got %+v", sent)
 	}
-	for _, expected := range []string{"Réservation mise à jour", "confirmée", "25,00 €"} {
+	for _, expected := range []string{"Réservation mise à jour", "confirmée", "25 €"} {
 		if !strings.Contains(sent[1].Body, expected) {
 			t.Errorf("expected the email to contain %q", expected)
 		}
@@ -791,7 +792,7 @@ func TestAdminCancellationEmailTellsTheReservationIsCancelledByTheOrganizer(t *t
 	if strings.Contains(body, "dernier participant") {
 		t.Errorf("expected the email not to tell that the last participant was removed")
 	}
-	if !strings.Contains(body, "L'organisateur a annulé votre réservation") {
+	if !strings.Contains(body, "l'organisateur a annulé votre réservation") {
 		t.Errorf("expected the email to tell that the organizer cancelled the reservation")
 	}
 }

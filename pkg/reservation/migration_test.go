@@ -220,7 +220,7 @@ func TestConfirmationRequestAsksToSpecifyTheMissingPricesOfAMigratedReservation(
 	h.Clock.Set(ramble.Date.Add(-3*24*time.Hour + time.Hour))
 	sendConfirmationRequests(t, h)
 
-	const mention = "Le tarif de certains participants n'est pas encore renseigné"
+	const mention = "Le tarif de certains participants manque"
 	sent := map[string]string{}
 	for _, email := range h.Emails.SentWithTemplate("event_confirmation_request") {
 		sent[email.To] = email.Body

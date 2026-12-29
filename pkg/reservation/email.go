@@ -3,7 +3,7 @@ package reservation
 import (
 	"fmt"
 	"log"
-	"strings"
+	"math"
 
 	"feldrise.com/balade/database/dbmodel"
 	"feldrise.com/balade/pkg/notifications/email"
@@ -18,12 +18,37 @@ const (
 	changeStatusUpdated       = "status_updated"
 )
 
-var emailSubjects = map[string]string{
-	changeNone:                "Confirmation de réservation - Balade Écologique",
-	changeParticipantsAdded:   "Participants ajoutés à votre réservation - Balade Écologique",
-	changeParticipantsRemoved: "Participants retirés de votre réservation - Balade Écologique",
-	changePromoted:            "Place disponible - Balade Écologique",
-	changeStatusUpdated:       "Votre réservation a été mise à jour - Balade Écologique",
+// headline tells what happened to the reservation. It is empty for a new
+// reservation with its places, which has a title and a subject of its own.
+func headline(status string, change string) string {
+	if status == dbmodel.ReservationStatusCancelled {
+		return "Réservation annulée"
+	}
+	switch change {
+	case changeParticipantsAdded:
+		return "Participants ajoutés"
+	case changeParticipantsRemoved:
+		return "Participants retirés"
+	case changePromoted:
+		return "Une place s'est libérée"
+	case changeStatusUpdated:
+		return "Réservation mise à jour"
+	}
+	if status == dbmodel.ReservationStatusWaitingList {
+		return "Vous êtes en liste d'attente"
+	}
+	return ""
+}
+
+// reservationSubject tells the fact and the day of the ramble.
+func reservationSubject(headline string, date email.Moment) string {
+	if headline != "" {
+		return email.SubjectOn(headline, date)
+	}
+	if !date.Known() {
+		return "C'est réservé"
+	}
+	return "C'est réservé, à " + date.Day()
 }
 
 // sendReservationConfirmationEmail sends the summary of a new reservation to the booker.
@@ -48,13 +73,14 @@ func (config *Config) sendReservationEmail(reservation *dbmodel.Reservation, cha
 
 	data := email.ReservationConfirmationData{
 		Title:            ramble.Title,
-		Date:             email.FormatDate(ramble.Date),
+		Date:             email.At(ramble.Date),
 		Location:         formatLocation(ramble.Location),
 		Status:           reservation.Status,
 		Change:           change,
+		Headline:         headline(reservation.Status, change),
 		Participants:     participants,
 		HasPrices:        len(ramble.Prices) > 0,
-		EstimatedAmount:  formatCents(reservation.EstimatedAmount()),
+		EstimatedAmount:  email.FormatCents(reservation.EstimatedAmount()),
 		HasMissingPrices: reservation.HasMissingPrices(),
 		PaymentEnabled:   ramble.PaymentEnabled,
 		ReservationURL:   fmt.Sprintf("%s/mes-reservations/%d", config.ApplicationURL, reservation.ID),
@@ -62,7 +88,7 @@ func (config *Config) sendReservationEmail(reservation *dbmodel.Reservation, cha
 
 	err := config.EmailService.Send(
 		reservation.ContactEmail,
-		emailSubjects[change],
+		reservationSubject(data.Headline, data.Date),
 		"reservation_confirmation",
 		data,
 	)
@@ -72,11 +98,7 @@ func (config *Config) sendReservationEmail(reservation *dbmodel.Reservation, cha
 }
 
 func formatEuros(amount float64) string {
-	return strings.Replace(fmt.Sprintf("%.2f €", amount), ".", ",", 1)
-}
-
-func formatCents(amount int64) string {
-	return formatEuros(float64(amount) / 100)
+	return email.FormatCents(int64(math.Round(amount * 100)))
 }
 
 func formatLocation(location *string) string {

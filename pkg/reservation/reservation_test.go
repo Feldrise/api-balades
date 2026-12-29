@@ -400,8 +400,8 @@ func TestReservationEmailGivesTheRambleDateInFrenchAndParisTime(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("expected a single reservation email, got %d", len(sent))
 	}
-	if !strings.Contains(sent[0].Body, "samedi 15 juin 2030 à 11h00") {
-		t.Errorf("expected the ramble date as « samedi 15 juin 2030 à 11h00 », got %s", sent[0].Body)
+	if !strings.Contains(sent[0].Body, "Samedi 15 juin, 11h") {
+		t.Errorf("expected the ramble date as « Samedi 15 juin, 11h », got %s", sent[0].Body)
 	}
 }
 
@@ -494,9 +494,9 @@ func TestBookerAloneReceivesAReservationSummaryEmail(t *testing.T) {
 	for _, expected := range []string{
 		ramble.Title,
 		"Bruno Martin", "Chloé Martin",
-		"Adulte", "12,50 €", "Enfant", "6,00 €",
+		"Adulte", "12,50 €", "Enfant", "6 €",
 		"18,50 €",
-		"confirmation et paiement 3 jours avant la balade",
+		"Trois jours avant la balade",
 	} {
 		if !strings.Contains(email.Body, expected) {
 			t.Errorf("expected the email to contain %q", expected)

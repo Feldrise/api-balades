@@ -109,16 +109,16 @@ func (config *Config) sendConfirmationRequest(reservation *dbmodel.Reservation, 
 		FirstName:            firstName,
 		LastName:             lastName,
 		Title:                reservation.Ramble.Title,
-		Date:                 email.FormatDate(reservation.Ramble.Date),
+		Date:                 email.At(reservation.Ramble.Date),
 		Location:             formatLocation(reservation.Ramble.Location),
-		ConfirmationDeadline: email.FormatDate(&deadline),
+		ConfirmationDeadline: email.At(&deadline),
 		ConfirmationURL:      fmt.Sprintf("%s/mes-reservations/%d/confirmer", config.ApplicationURL, reservation.ID),
 		HasMissingPrices:     reservation.HasMissingPrices(),
 	}
 
 	return config.EmailService.Send(
 		reservation.ContactEmail,
-		"Confirmation requise - Balade Écologique",
+		"À confirmer avant "+data.ConfirmationDeadline.DayAndHour(),
 		"event_confirmation_request",
 		data,
 	)

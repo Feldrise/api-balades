@@ -86,7 +86,7 @@ func TestSchedulerCancelsUnconfirmedReservationsAtTheDeadlineAndAdmitsTheWaiting
 		t.Errorf("expected the whole waiting reservation to be admitted, got %q with %d participants", got.Status, len(got.Participants))
 	}
 	sent := h.Emails.SentWithTemplate("reservation_confirmation")
-	if last := sent[len(sent)-1]; last.To != "bob@example.com" || !strings.Contains(last.Subject, "Place disponible") {
+	if last := sent[len(sent)-1]; last.To != "bob@example.com" || !strings.HasPrefix(last.Subject, "Une place s'est libérée") {
 		t.Errorf("expected bob to be told a place is available, got %q to %q", last.Subject, last.To)
 	}
 }

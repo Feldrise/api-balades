@@ -140,7 +140,7 @@ func TestEveryEmailTellsWhatHappenedAndWhatToDoNextWithoutItsImages(t *testing.T
 		"reservation_confirmation":   {"C'est réservé, à samedi 23 !", ramble, "Tom Exemple, Étudiant 20 €", "Montant estimé 50 €", "Trois jours avant la balade", "Voir ma réservation"},
 		"event_confirmation_request": {"Votre balade approche", "avant samedi 23 janvier à 2h", ramble, "Le tarif de certains participants manque", "Confirmer qui vient"},
 		"payment_confirmation":       {"Paiement reçu, merci", ramble, "Carte bancaire 20 €", "Bon cadeau ••••5678 30 €", "Total payé 50 €", "Voir ma réservation"},
-		"ramble_cancellation":        {"La balade du 23 janvier est annulée", ramble, "Motif Initiation", "intégralement remboursé dans les prochains jours ouvrables", "Voir les autres balades"},
+		"ramble_cancellation":        {"La balade du 23 janvier est annulée", ramble, "Motif Initiation", "Si vous avez déjà payé, répondez à cet e-mail pour organiser votre remboursement.", "Voir les autres balades"},
 		"gift_voucher":               {"Votre bon cadeau est prêt à offrir", "Bon cadeau de 30 €", "2 décembre 2027", "DEMO-1234-ABCD-5678", "app.balade.test/bon-cadeau/solde"},
 	}
 	for template, data := range samples("Initiation à la cueillette") {

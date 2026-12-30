@@ -1,8 +1,8 @@
 {{- /* What the six emails share, after sorties/email/ of design-balades: the
 layout, with its header and footer, and the parts of the body. An email defines
-"title", "preheader", "intro" and "body". The values are the ones of the design
-system, written on each element: Gmail and Outlook read neither variables nor
-style sheets. The images are in images/ and travel with the email. */ -}}
+"title", "preheader", "top", "intro" and "body". The values are the ones of the
+design system, written on each element: Gmail and Outlook read neither variables
+nor style sheets. The images are in images/ and travel with the email. */ -}}
 
 {{define "email" -}}
 <!doctype html>
@@ -15,10 +15,10 @@ style sheets. The images are in images/ and travel with the email. */ -}}
 <style>:root { color-scheme: light only; supported-color-schemes: light only }</style>
 <title>{{template "title" .}}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #EFF4EC">
+<body style="margin: 0; padding: 0; background-color: #EDF6F0">
 <div style="display: none; max-height: 0; overflow: hidden">{{template "preheader" .}}</div>
 {{template "header"}}
-<tr><td style="background-color: #FFFFFF; padding: 32px 24px 24px">
+{{template "top" .}}
 <h1 style="margin: 0 0 12px; font-size: 26px; line-height: 1.2; font-weight: 900">{{template "title" .}}</h1>
 {{template "intro" .}}
 </td></tr>
@@ -29,29 +29,37 @@ style sheets. The images are in images/ and travel with the email. */ -}}
 {{end}}
 
 {{define "header" -}}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #EFF4EC"><tr><td align="center" style="padding: 24px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; color: #1C2A1E; font-family: Lato, Arial, sans-serif; font-size: 17px; line-height: 1.5; text-align: left; overflow-wrap: anywhere">
-<tr><td style="padding: 0 24px 16px"><a href="https://baladeecologique.com" style="color: #0B6D14; font-size: 20px; line-height: 1.2; font-weight: 900"><img src="cid:logo.png" width="164" height="48" alt="Balade EcoLogique" style="display: block; border: 0"></a></td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #EDF6F0"><tr><td align="center" style="padding: 24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; color: #0A1F14; font-family: Lato, Arial, sans-serif; font-size: 17px; line-height: 1.5; text-align: left; overflow-wrap: anywhere">
+<tr><td style="padding: 0 24px 16px"><a href="https://baladeecologique.com" style="color: #0E4B33; font-size: 20px; line-height: 1.2; font-weight: 900"><img src="cid:logo.png" width="164" height="48" alt="Balade EcoLogique" style="display: block; border: 0"></a></td></tr>
 {{- end}}
 
 {{define "footer" -}}
-<tr><td style="background-color: #0B6D14; color: #FFFFFF; padding: 24px; font-size: 16px; line-height: 1.6">Une question&nbsp;? Répondez à cet e-mail ou écrivez à <a href="mailto:contact@baladeecologique.com" style="color: #FFFFFF; word-break: break-word">contact@baladeecologique.com</a>.<br>Balade EcoLogique, guides nature à Rennes et en Brocéliande.</td></tr>
+<tr><td style="background-color: #0E4B33; color: #FFFFFF; padding: 24px; font-size: 16px; line-height: 1.6">Une question&nbsp;? Répondez à cet e-mail ou écrivez à <a href="mailto:contact@baladeecologique.com" style="color: #FFFFFF; word-break: break-word">contact@baladeecologique.com</a>.<br>Balade EcoLogique, guides nature à Rennes et en Brocéliande.</td></tr>
 </table>
 </td></tr></table>
 {{- end}}
 
-{{define "scene-chanterelle" -}}
-<tr><td align="right" style="background-color: #FFFFFF; padding: 0 24px; line-height: 0"><img src="cid:scene-chanterelle.png" width="240" height="130" alt="" style="display: inline-block; border: 0"></td></tr>
+{{- /* The top of an email: maybe an image, then the start of the cell of its
+title. Bad news has no image. */ -}}
+{{define "top-chanterelle" -}}
+<tr><td style="background-color: #FFFFFF; line-height: 0"><img src="cid:haut-chanterelle.png" width="600" height="210" alt="" style="display: block; width: 100%; height: auto; border: 0"></td></tr>
+<tr><td style="background-color: #FFFFFF; padding: 16px 24px 24px">
 {{- end}}
 
-{{define "scene-cerf" -}}
-<tr><td align="right" style="background-color: #FFFFFF; padding: 0 24px; line-height: 0"><img src="cid:scene-cerf.png" width="240" height="150" alt="" style="display: inline-block; border: 0"></td></tr>
+{{define "top-cerf" -}}
+<tr><td style="background-color: #FFFFFF; line-height: 0"><img src="cid:haut-cerf.png" width="600" height="210" alt="" style="display: block; width: 100%; height: auto; border: 0"></td></tr>
+<tr><td style="background-color: #FFFFFF; padding: 16px 24px 24px">
+{{- end}}
+
+{{define "top-plain" -}}
+<tr><td style="background-color: #FFFFFF; padding: 32px 24px 24px">
 {{- end}}
 
 {{- /* The ticket: its top, then maybe its stub under the perforation, then its end. */ -}}
 {{define "ticket-start" -}}
 <tr><td style="background-color: #FFFFFF; padding: 0 24px 24px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FFF3C4">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F7DFA8">
 <tr><td style="padding: 24px">
 {{- end}}
 
@@ -90,13 +98,13 @@ style sheets. The images are in images/ and travel with the email. */ -}}
 {{- /* pair: a label and its URL. Yellow is only for what awaits the person. */ -}}
 {{define "button-yellow" -}}
 <tr><td style="background-color: #FFFFFF; padding: 0 24px 32px">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color: #FFCB00; border: 2px solid #1C2A1E; border-radius: 10px; mso-padding-alt: 12px 24px"><a href="{{.Second}}" style="display: inline-block; padding: 12px 24px; color: #1C2A1E; font-weight: 900; text-decoration: none">{{.First}}</a></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color: #FFCB00; border: 2px solid #0A1F14; border-radius: 10px; mso-padding-alt: 12px 24px"><a href="{{.Second}}" style="display: inline-block; padding: 12px 24px; color: #0A1F14; font-weight: 900; text-decoration: none">{{.First}}</a></td></tr></table>
 </td></tr>
 {{- end}}
 
 {{define "button-white" -}}
 <tr><td style="background-color: #FFFFFF; padding: 0 24px 32px">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color: #FFFFFF; border: 2px solid #0B6D14; border-radius: 10px; mso-padding-alt: 12px 24px"><a href="{{.Second}}" style="display: inline-block; padding: 12px 24px; color: #0B6D14; font-weight: 900; text-decoration: none">{{.First}}</a></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color: #FFFFFF; border: 2px solid #0E4B33; border-radius: 10px; mso-padding-alt: 12px 24px"><a href="{{.Second}}" style="display: inline-block; padding: 12px 24px; color: #0E4B33; font-weight: 900; text-decoration: none">{{.First}}</a></td></tr></table>
 </td></tr>
 {{- end}}
 

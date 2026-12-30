@@ -4,6 +4,8 @@
 
 {{define "preheader"}}{{.Date}}&nbsp;: {{.Title}}{{end}}
 
+{{define "top"}}{{if or (eq .Status "pending") (eq .Status "confirmed")}}{{template "top-chanterelle"}}{{else}}{{template "top-plain"}}{{end}}{{end}}
+
 {{define "intro" -}}
 <p style="margin: 0">Bonjour,
 {{if and (eq .Status "cancelled") (eq .Change "participants_removed") -}}
@@ -25,7 +27,6 @@ nous avons bien reçu votre réservation pour {{template "participants" .}}.
 {{- end}}
 
 {{define "body" -}}
-{{if or (eq .Status "pending") (eq .Status "confirmed")}}{{template "scene-chanterelle"}}{{end}}
 {{template "ticket-start"}}
 {{template "ramble" .}}
 {{if .Participants -}}

@@ -2,11 +2,17 @@ package giftvoucher_test
 
 import (
 	"bytes"
+	"io"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"feldrise.com/balade/pkg/testharness"
+	"feldrise.com/balade/pkg/valeurs"
 	"github.com/ledongthuc/pdf"
 )
 
@@ -64,6 +70,56 @@ func TestABoughtVoucherIsPrintedToBeOfferedFromItsBuyer(t *testing.T) {
 	expectNotPrinted(t, text, "50,00 €", "À OFFRIR", "Offert par")
 	if printed := strings.Count(text, "50 €"); printed != 2 {
 		t.Errorf("expected the amount printed twice, in the oval and in ink, got %d times", printed)
+	}
+}
+
+// painted returns the colours that the page of the PDF is drawn with.
+func painted(t *testing.T, content []byte) map[[3]uint8]bool {
+	t.Helper()
+
+	reader, err := pdf.NewReader(bytes.NewReader(content), int64(len(content)))
+	if err != nil {
+		t.Fatalf("reading the PDF: %v", err)
+	}
+	drawing, err := io.ReadAll(reader.Page(1).V.Key("Contents").Reader())
+	if err != nil {
+		t.Fatalf("reading the page: %v", err)
+	}
+	colors := map[[3]uint8]bool{}
+	for _, match := range regexp.MustCompile(`([\d.]+) ([\d.]+) ([\d.]+) (?:rg|RG)\b`).FindAllSubmatch(drawing, -1) {
+		var color [3]uint8
+		for i := range color {
+			part, err := strconv.ParseFloat(string(match[i+1]), 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			color[i] = uint8(math.Round(part * 255))
+		}
+		colors[color] = true
+	}
+	return colors
+}
+
+func TestTheVoucherIsAColouredCardInTheColoursOfTheDesignSystem(t *testing.T) {
+	h := testharness.New(t)
+	collector := designateCollector(t, h, "vera@example.com")
+	buy(t, h, collector, aliceBuys(5000))
+
+	_, content := emailedPDF(t, h)
+	colors := painted(t, content)
+	for name, color := range map[string][3]uint8{"menthe": valeurs.CouleurMentheRVB, "vanille": valeurs.CouleurVanilleRVB, "vert": valeurs.CouleurVertRVB} {
+		if !colors[color] {
+			t.Errorf("expected the card in %s, got %v", name, colors)
+		}
+	}
+	palette := [][3]uint8{
+		valeurs.CouleurMentheRVB, valeurs.CouleurVanilleRVB, valeurs.CouleurVertRVB, valeurs.CouleurEncreRVB, valeurs.CouleurTexteSecondRVB,
+		valeurs.CouleurJauneRVB, valeurs.CouleurFondRVB, valeurs.CouleurSurfaceRVB, valeurs.CouleurAvertissementRVB,
+	}
+	for color := range colors {
+		if !slices.Contains(palette, color) {
+			t.Errorf("expected only the colours of the design system, got %v", color)
+		}
 	}
 }
 

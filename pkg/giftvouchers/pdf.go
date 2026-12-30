@@ -30,7 +30,8 @@ var (
 )
 
 // The logo, the characters drawn by the illustrator and the photo of the scene,
-// from design-balades, on the white of the paper.
+// from design-balades. The deer and the character of the scene are cut out: the
+// colours of the card show around them.
 var (
 	//go:embed images/logo.png
 	logoImage []byte
@@ -150,8 +151,14 @@ const (
 	stubLeft      = margin + 73*unit
 	textLeft      = margin + 4.4*unit
 	textWidth     = stubLeft - 4*unit - textLeft
-	logoWidth     = 23 * unit
 	ticketLeading = 1.35
+
+	// The logo stays intact on the coloured card: it has its own white label.
+	logoWidth   = 19 * unit
+	labelWidth  = logoWidth + 2*1.5*unit
+	labelHeight = logoWidth*logoRatio + 2*1.1*unit
+	labelTop    = ticketTop + 4*unit
+	labelBottom = labelTop + labelHeight
 
 	// smallestPrint is the smallest text allowed on paper, in points.
 	smallestPrint = 9.0
@@ -179,19 +186,19 @@ func (d *drawer) layOut(v printable) ticketLayout {
 	place := func(l ticketLayout, text richText, width float64) (ticketLayout, bool) {
 		l.fromLines = d.wrap(v.fromLine(), l.from, textWidth)
 		l.messageLines = d.wrap(text, l.message, width)
-		l.fromTop = ticketTop + 4*unit + logoWidth*logoRatio + 1.6*unit + l.title + 1.6*unit
+		l.fromTop = labelBottom + 1.6*unit + l.title + 1.6*unit
 		l.messageTop = l.fromTop + float64(len(l.fromLines))*l.from*ticketLeading + unit
 		l.end = l.messageTop + float64(len(l.messageLines))*l.message*ticketLeading
-		return l, l.end+unit <= min(l.codeLabelTop(), l.bottom()-l.scene)
+		return l, l.end+unit <= min(l.codeLabelTop(), l.sceneTop())
 	}
 
-	normal := ticketLayout{height: 60 * unit, title: 10.6 * unit, from: 3 * unit, message: 2.5 * unit, scene: 30 * unit}
+	normal := ticketLayout{height: 60 * unit, title: 10.6 * unit, from: 3 * unit, message: 2.5 * unit, scene: 27 * unit}
 	l, _ := place(normal, message(v.Message), 42*unit)
 	if len(l.fromLines) <= 1 && len(l.messageLines) <= 3 {
 		return l
 	}
 
-	long := ticketLayout{height: 60 * unit, title: 6.4 * unit, from: 2.3 * unit, message: 1.95 * unit, scene: 15 * unit}
+	long := ticketLayout{height: 60 * unit, title: 6.4 * unit, from: 2.3 * unit, message: 1.95 * unit, scene: 13 * unit}
 	paragraph := message(singleLine(v.Message))
 	for _, text := range []richText{message(v.Message), paragraph} {
 		for l = long; l.message > smallestPrint; l.message = max(l.message-0.25, smallestPrint) {
@@ -220,6 +227,19 @@ func (d *drawer) layOut(v printable) ticketLayout {
 
 func (l ticketLayout) bottom() float64 { return ticketTop + l.height }
 
+// The deer and the sun stand over the bottom of the ticket.
+const (
+	deerRise = 2.4 * unit
+	sunRise  = 5 * unit
+)
+
+func (l ticketLayout) sunSize() float64 { return 0.86 * l.scene }
+
+// sceneTop is the top of the deer or of the sun, whichever is higher.
+func (l ticketLayout) sceneTop() float64 {
+	return l.bottom() - max(deerRise+l.scene, sunRise+l.sunSize())
+}
+
 // The code keeps its size and its distance to the bottom of the ticket.
 const (
 	codeSize      = 2.7 * unit
@@ -239,19 +259,20 @@ func (d *drawer) ticket(v printable) float64 {
 	bottom := l.bottom()
 	outline := roundedRectangle(margin, ticketTop, margin+contentWidth, bottom, 6*mm)
 
-	// The scene is cut by the perforation, and never covers a text.
 	d.font(latoBlk, codeSize)
 	codeWidth := d.measure(v.Code) + 3.6*unit + 2*codeBorder
+
 	d.pdf.SaveGraphicsState()
-	d.pdf.ClipPolygon(roundedRectangle(margin, ticketTop, stubLeft, bottom, 0))
-	characterHeight := 0.42 * l.scene
-	left := textLeft + codeWidth + 1.6*unit
-	left += d.image(characterImage, left, bottom-characterHeight, characterHeight) + 1.6*unit
-	d.image(deerImage, left, bottom-l.scene, l.scene)
+	d.pdf.ClipPolygon(outline)
+	d.fill(valeurs.CouleurVanilleRVB)
+	d.pdf.RectFromUpperLeftWithStyle(stubLeft, ticketTop, margin+contentWidth-stubLeft, l.height, "F")
+	d.landscape(l, textLeft+codeWidth)
 	d.pdf.RestoreGraphicsState()
 
-	d.image(logoImage, textLeft, ticketTop+4*unit, logoWidth*logoRatio)
-	d.line(zilla, l.title, 1, valeurs.CouleurVertRVB, textLeft, l.fromTop-1.6*unit-l.title, "Bon cadeau")
+	d.fill(valeurs.CouleurSurfaceRVB)
+	d.pdf.Polygon(roundedRectangle(textLeft, labelTop, textLeft+labelWidth, labelBottom, 1.4*unit), "F")
+	d.image(logoImage, textLeft+1.5*unit, labelTop+1.1*unit, logoWidth*logoRatio)
+	d.line(zilla, l.title, 1, valeurs.CouleurEncreRVB, textLeft, labelBottom+1.6*unit, "Bon cadeau")
 	d.rich(l.fromLines, l.from, ticketLeading, textLeft, l.fromTop)
 	d.rich(l.messageLines, l.message, ticketLeading, textLeft, l.messageTop)
 
@@ -263,19 +284,77 @@ func (d *drawer) ticket(v printable) float64 {
 	d.pdf.Polygon(roundedRectangle(textLeft+half, l.codeTop()+half, textLeft+codeWidth-half, l.codeTop()+codeHeight-half, 1.4*unit), "FD")
 	d.line(latoBlk, codeSize, ticketLeading, valeurs.CouleurEncreRVB, textLeft+codeBorder+1.8*unit, l.codeTop()+codeBorder+1.1*unit, v.Code)
 
-	d.pdf.SaveGraphicsState()
-	d.pdf.ClipPolygon(outline)
-	d.fill(valeurs.CouleurTicketRVB)
-	d.pdf.RectFromUpperLeftWithStyle(stubLeft, ticketTop, margin+contentWidth-stubLeft, l.height, "F")
-	d.pdf.RestoreGraphicsState()
 	d.stub(v, l)
-
-	const border = 3.0
-	d.pdf.SetLineType("")
-	d.pdf.SetLineWidth(border)
-	d.stroke(valeurs.CouleurVertRVB)
-	d.pdf.Polygon(roundedRectangle(margin+border/2, ticketTop+border/2, margin+contentWidth-border/2, bottom-border/2, 6*mm-border/2), "D")
 	return bottom
+}
+
+// The curves of a hill, from composants/colline.css of design-balades: its
+// left end, then cubic curves of two control points and an end each, in
+// fractions of the width and of the relief.
+var (
+	hillPage = []gopdf.Point{
+		{X: 0, Y: 0.625},
+		{X: 0.15, Y: 0.0625}, {X: 0.3167, Y: 0.125}, {X: 0.5, Y: 0.45},
+		{X: 0.6833, Y: 0.775}, {X: 0.8417, Y: 0.825}, {X: 1, Y: 0.275},
+	}
+	hillRising = []gopdf.Point{
+		{X: 0, Y: 0.6},
+		{X: 0.1833, Y: 0}, {X: 0.35, Y: 0.75}, {X: 0.575, Y: 0.425},
+		{X: 0.8, Y: 0.1}, {X: 0.8917, Y: 0.1}, {X: 1, Y: 0.45},
+	}
+)
+
+// landscape draws the face of the ticket: two hills, a sun, and a character
+// looking at the deer, cut by the perforation. It follows the height of the
+// scene, and never covers a text. The character stays clear of the code, which
+// ends at codeRight.
+func (d *drawer) landscape(l ticketLayout, codeRight float64) {
+	bottom := l.bottom()
+	face := roundedRectangle(margin, ticketTop, stubLeft, bottom, 0)
+	d.pdf.SaveGraphicsState()
+	d.pdf.ClipPolygon(face)
+	d.fill(valeurs.CouleurMentheRVB)
+	d.pdf.Polygon(face, "F")
+
+	radius := l.sunSize() / 2
+	d.disc(valeurs.CouleurFondRVB, stubLeft-1.4*unit-radius, bottom-sunRise-radius, radius, radius)
+	d.hill(valeurs.CouleurVanilleRVB, hillRising, bottom, 10.5*unit, 7*unit)
+	d.imageEndingAt(deerImage, stubLeft+0.1*l.scene, bottom-deerRise-l.scene, l.scene)
+	characterHeight := 0.42 * l.scene
+	d.image(characterImage, max(margin+42*unit, codeRight+unit), bottom-3*unit-characterHeight, characterHeight)
+	d.hill(valeurs.CouleurVertRVB, hillPage, bottom, 5.5*unit, 4.5*unit)
+	d.pdf.RestoreGraphicsState()
+}
+
+// hill fills the face of the ticket under the curve, which takes the relief
+// from the top of the hill.
+func (d *drawer) hill(c color, curve []gopdf.Point, bottom, height, relief float64) {
+	const (
+		segments = 48
+		left     = margin - 2*unit
+		width    = stubLeft + 2*unit - left
+	)
+	at := func(p gopdf.Point) gopdf.Point {
+		return gopdf.Point{X: left + p.X*width, Y: bottom - height + p.Y*relief}
+	}
+	points := []gopdf.Point{{X: left + width, Y: bottom}, {X: left, Y: bottom}, at(curve[0])}
+	for i := 0; i+3 < len(curve); i += 3 {
+		for step := 1; step <= segments; step++ {
+			points = append(points, at(cubic(curve[i:i+4], float64(step)/segments)))
+		}
+	}
+	d.fill(c)
+	d.pdf.Polygon(points, "F")
+}
+
+// cubic is the point at t, from 0 to 1, of the Bézier curve of the 4 points.
+func cubic(p []gopdf.Point, t float64) gopdf.Point {
+	u := 1 - t
+	a, b, c, e := u*u*u, 3*u*u*t, 3*u*t*t, t*t*t
+	return gopdf.Point{
+		X: a*p[0].X + b*p[1].X + c*p[2].X + e*p[3].X,
+		Y: a*p[0].Y + b*p[1].Y + c*p[2].Y + e*p[3].Y,
+	}
 }
 
 // stub draws the perforation, then the amount in its oval, and again in ink
@@ -312,7 +391,7 @@ func (d *drawer) stub(v printable, l ticketLayout) {
 	}
 	centerY := top + ovalHeight/2
 	d.pdf.Rotate(6, centerX, centerY)
-	d.disc(valeurs.CouleurOvaleRVB, centerX, centerY, max(19*unit, amountWidth+4*unit)/2, ovalHeight/2)
+	d.disc(valeurs.CouleurVertRVB, centerX, centerY, max(19*unit, amountWidth+4*unit)/2, ovalHeight/2)
 	d.line(latoBlk, amountSize, 1, valeurs.CouleurJauneRVB, centerX-amountWidth/2, centerY-amountSize/2, v.Amount)
 	d.pdf.RotateReset()
 
@@ -512,22 +591,30 @@ func (d *drawer) wrap(text richText, size, width float64) []richText {
 // logoRatio is the height of the logo for a width of 1.
 const logoRatio = 280.0 / 955
 
-// image draws the PNG at its top left corner, scaled to the height, and returns
-// its width.
-func (d *drawer) image(data []byte, x, y, height float64) float64 {
+// image draws the PNG at its top left corner, scaled to the height.
+func (d *drawer) image(data []byte, x, y, height float64) {
+	d.imageEndingAt(data, x+d.widthOf(data, height), y, height)
+}
+
+// imageEndingAt draws the PNG at its top right corner, scaled to the height.
+func (d *drawer) imageEndingAt(data []byte, right, y, height float64) {
 	holder, err := gopdf.ImageHolderByBytes(data)
 	if err != nil {
 		d.call(err)
-		return 0
+		return
 	}
+	width := d.widthOf(data, height)
+	d.call(d.pdf.ImageByHolder(holder, right-width, y, &gopdf.Rect{W: width, H: height}))
+}
+
+// widthOf is the width of the PNG scaled to the height.
+func (d *drawer) widthOf(data []byte, height float64) float64 {
 	config, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		d.call(err)
 		return 0
 	}
-	width := height * float64(config.Width) / float64(config.Height)
-	d.call(d.pdf.ImageByHolder(holder, x, y, &gopdf.Rect{W: width, H: height}))
-	return width
+	return height * float64(config.Width) / float64(config.Height)
 }
 
 // roundedRectangle is the outline of a rectangle whose corners have the radius.

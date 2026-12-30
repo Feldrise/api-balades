@@ -2,6 +2,8 @@
 
 {{define "preheader"}}La balade{{if .Date.Known}} du {{.Date.Day}}{{end}} n'aura pas lieu.{{end}}
 
+{{define "top"}}{{template "top-plain"}}{{end}}
+
 {{define "intro" -}}
 <p style="margin: 0">Bonjour{{with .FirstName}} {{.}}{{end}}{{with .LastName}} {{.}}{{end}}, nous sommes désolés, cette balade n'aura pas lieu.</p>
 {{- end}}

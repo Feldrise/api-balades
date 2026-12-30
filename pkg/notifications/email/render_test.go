@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"feldrise.com/balade/pkg/notifications/email"
+	"feldrise.com/balade/pkg/valeurs"
 )
 
 const templatesPath = "../../../emails"
@@ -178,6 +179,10 @@ func TestTheLinksOfTheEmailsLeadToTheApplication(t *testing.T) {
 }
 
 func TestEveryEmailAppliesTheDesignSystem(t *testing.T) {
+	palette := map[string]bool{}
+	for _, value := range valeurs.ParNom {
+		palette[value] = true
+	}
 	for template, data := range samples("Balade des oiseaux") {
 		t.Run(template, func(t *testing.T) {
 			body := rendered(t, template, data)
@@ -190,6 +195,12 @@ func TestEveryEmailAppliesTheDesignSystem(t *testing.T) {
 			for _, former := range []string{"5ABA84", "ed8936", "f4f4f4", "border-left", "⚠", "écologique", "Écologique", "@import", "http-equiv", `src="http`, `class="`} {
 				if strings.Contains(body, former) {
 					t.Errorf("expected no %q in the email", former)
+				}
+			}
+
+			for _, color := range regexp.MustCompile(`#[0-9A-Fa-f]{6}\b`).FindAllString(body, -1) {
+				if !palette[color] {
+					t.Errorf("expected only the colours of the design system, got %s", color)
 				}
 			}
 
@@ -208,10 +219,31 @@ func TestEveryEmailAppliesTheDesignSystem(t *testing.T) {
 	}
 }
 
+// top is the image that opens an email, above its title.
+var top = regexp.MustCompile(`(?s)src="cid:haut-[a-z]+\.png".*<h1`)
+
+func TestEveryEmailOpensWithAnImageExceptTheCancellation(t *testing.T) {
+	for template, data := range samples("Balade des oiseaux") {
+		t.Run(template, func(t *testing.T) {
+			body := rendered(t, template, data)
+
+			if template != "ramble_cancellation" {
+				if !top.MatchString(body) {
+					t.Errorf("expected an image above the title, got %s", body)
+				}
+				return
+			}
+			if images := image.FindAllString(body, -1); len(images) != 1 || !strings.Contains(images[0], "cid:logo.png") {
+				t.Errorf("expected no image but the logo, got %q", images)
+			}
+		})
+	}
+}
+
 func TestTheReservationEmailFollowsTheStateOfTheReservation(t *testing.T) {
 	for _, c := range []struct {
 		status, change, headline string
-		scene                    bool
+		image                    bool
 		expected                 []string
 	}{
 		{"pending", "", "", true, []string{"C'est réservé, à samedi 23 !", "Rien n'est à payer pour le moment"}},
@@ -234,8 +266,8 @@ func TestTheReservationEmailFollowsTheStateOfTheReservation(t *testing.T) {
 
 			expectRead(t, body, append(c.expected, c.headline, "Samedi 23 janvier, 14h")...)
 			expectNotRead(t, body, "Montant estimé")
-			if got := strings.Contains(body, "cid:scene-"); got != c.scene {
-				t.Errorf("expected a scene: %t, got %t", c.scene, got)
+			if got := top.MatchString(body); got != c.image {
+				t.Errorf("expected an image above the title: %t, got %t", c.image, got)
 			}
 		})
 	}

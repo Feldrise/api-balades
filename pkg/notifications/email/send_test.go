@@ -119,7 +119,7 @@ func TestAnEmailTravelsWithTheImagesItShowsAndItsAttachments(t *testing.T) {
 	if string(files["bon.pdf"]) != "%PDF" || len(files) != 3 {
 		t.Errorf("expected the voucher and 2 images, got %d files", len(files))
 	}
-	for _, name := range []string{"logo.png", "scene-cerf.png"} {
+	for _, name := range []string{"logo.png", "haut-cerf.png"} {
 		expected, err := os.ReadFile(filepath.Join(templatesPath, "images", name))
 		if err != nil {
 			t.Fatal(err)

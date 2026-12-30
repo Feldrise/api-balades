@@ -2,45 +2,39 @@
 //
 // Généré par le design system de Balade EcoLogique : ne pas modifier à la main.
 // Pour changer une valeur : valeurs/balade.tokens.json dans github.com/Feldrise/design-balades, puis « pnpm generer » et « pnpm copier ».
-// Commit d’origine : 9e665c7.
+// Commit d’origine : 5687512.
 
 // Package valeurs porte les valeurs du design system. Un nom vaut partout :
 // valeurs.CouleurVert est --couleur-vert en CSS et Valeurs.couleurVert en Dart.
 package valeurs
 
 const (
-	// Vert. La couleur de la maison : titres des affiches, liens, icônes, pied de page, menu de l'espace guide.
-	CouleurVert = "#0B6D14"
+	// Menthe. Les grands aplats : un haut de page, une affiche, un Paysage. Seule l'encre s'y écrit.
+	CouleurMenthe = "#5BBA84"
 
-	// Encre. Le texte, la date, le lieu et le prix, le contour du bouton jaune.
-	CouleurEncre = "#1C2A1E"
+	// Vanille. La seconde couleur : le Ticket et sa souche, un Paysage, un fond d'affiche. En texte, seulement sur le vert.
+	CouleurVanille = "#F7DFA8"
+
+	// Vert. Les titres et les liens sur un fond clair, le pied de page, le menu de l'espace guide, l'ovale du prix, un Paysage.
+	CouleurVert = "#0E4B33"
+
+	// Encre. Le texte, la date, le lieu et le prix, le contour du bouton jaune. Le seul texte courant permis sur la menthe.
+	CouleurEncre = "#0A1F14"
 
 	// Texte second. Une aide, une légende, une mention, le contour d'un champ.
 	CouleurTexteSecond = "#4C5A4F"
 
-	// Jaune, « à vous ». Ce qui attend un geste de la personne : réserver, offrir, payer, confirmer. Toujours cerné d'encre sur un bouton.
+	// Jaune, « à vous ». Ce qui attend un geste de la personne : réserver, offrir, payer, confirmer. Toujours cerné d'encre : sans son contour, il se perd sur la menthe et sur la vanille.
 	CouleurJaune = "#FFCB00"
 
-	// Ovale du prix, en aplat. Le fond de l'ovale du prix, et rien d'autre.
-	CouleurOvale = "#0C7D16"
-
-	// Ticket. Le fond du Ticket et de sa souche.
-	CouleurTicket = "#FFF3C4"
-
 	// Fond de page. Le fond des pages de Se repérer, sous les blocs blancs.
-	CouleurFond = "#EFF4EC"
+	CouleurFond = "#EDF6F0"
 
-	// Surface. Les blocs posés sur le fond, le fond d'une affiche, le texte sur le vert.
+	// Surface. Les blocs posés sur le fond, l'étiquette du logo, le texte sur le vert.
 	CouleurSurface = "#FFFFFF"
 
 	// Filet. Le trait fin entre les rangées d'une liste ou d'une table, seulement.
-	CouleurFilet = "#D9E2D7"
-
-	// Rose, petites surfaces. Une petite surface pour une vraie comparaison ou une curiosité.
-	CouleurRose = "#FFBAB6"
-
-	// Bleu, petites surfaces. Une petite surface pour une vraie comparaison ou une curiosité.
-	CouleurBleu = "#37DBFF"
+	CouleurFilet = "#D3E3D8"
 
 	// Erreur, complet. Le texte d'une erreur, « Complet », « Annulée ». Toujours avec le mot.
 	CouleurErreur = "#B3000C"
@@ -123,17 +117,15 @@ const (
 
 // Les couleurs en rouge, vert et bleu, pour le PDF.
 var (
-	CouleurVertRVB          = [3]uint8{11, 109, 20}
-	CouleurEncreRVB         = [3]uint8{28, 42, 30}
+	CouleurMentheRVB        = [3]uint8{91, 186, 132}
+	CouleurVanilleRVB       = [3]uint8{247, 223, 168}
+	CouleurVertRVB          = [3]uint8{14, 75, 51}
+	CouleurEncreRVB         = [3]uint8{10, 31, 20}
 	CouleurTexteSecondRVB   = [3]uint8{76, 90, 79}
 	CouleurJauneRVB         = [3]uint8{255, 203, 0}
-	CouleurOvaleRVB         = [3]uint8{12, 125, 22}
-	CouleurTicketRVB        = [3]uint8{255, 243, 196}
-	CouleurFondRVB          = [3]uint8{239, 244, 236}
+	CouleurFondRVB          = [3]uint8{237, 246, 240}
 	CouleurSurfaceRVB       = [3]uint8{255, 255, 255}
-	CouleurFiletRVB         = [3]uint8{217, 226, 215}
-	CouleurRoseRVB          = [3]uint8{255, 186, 182}
-	CouleurBleuRVB          = [3]uint8{55, 219, 255}
+	CouleurFiletRVB         = [3]uint8{211, 227, 216}
 	CouleurErreurRVB        = [3]uint8{179, 0, 12}
 	CouleurAvertissementRVB = [3]uint8{107, 82, 0}
 )
@@ -141,17 +133,15 @@ var (
 // ParNom donne chaque valeur sous son nom commun, prête pour un attribut style :
 // un modèle d'e-mail ne lit pas les constantes.
 var ParNom = map[string]string{
-	"couleur-vert":          "#0B6D14",
-	"couleur-encre":         "#1C2A1E",
+	"couleur-menthe":        "#5BBA84",
+	"couleur-vanille":       "#F7DFA8",
+	"couleur-vert":          "#0E4B33",
+	"couleur-encre":         "#0A1F14",
 	"couleur-texte-second":  "#4C5A4F",
 	"couleur-jaune":         "#FFCB00",
-	"couleur-ovale":         "#0C7D16",
-	"couleur-ticket":        "#FFF3C4",
-	"couleur-fond":          "#EFF4EC",
+	"couleur-fond":          "#EDF6F0",
 	"couleur-surface":       "#FFFFFF",
-	"couleur-filet":         "#D9E2D7",
-	"couleur-rose":          "#FFBAB6",
-	"couleur-bleu":          "#37DBFF",
+	"couleur-filet":         "#D3E3D8",
 	"couleur-erreur":        "#B3000C",
 	"couleur-avertissement": "#6B5200",
 	"espace-4":              "4px",

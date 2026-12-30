@@ -2,12 +2,13 @@
 
 {{define "preheader"}}Votre réservation{{if .Date.Known}} du {{.Date.Day}}{{end}} est entièrement payée.{{end}}
 
+{{define "top"}}{{template "top-cerf"}}{{end}}
+
 {{define "intro" -}}
 <p style="margin: 0">Bonjour, votre réservation est entièrement payée.</p>
 {{- end}}
 
 {{define "body" -}}
-{{template "scene-cerf"}}
 {{template "ticket-start"}}
 {{template "ramble" .}}
 {{template "ticket-perforation"}}
